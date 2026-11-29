@@ -12,6 +12,7 @@ export default function GenericViewDrawer({ collection, itemId, open, onClose, o
   const [item, setItem] = useState(null)
   const [error, setError] = useState('')
   const [relationOpen, setRelationOpen] = useState(false)
+  const [vocabLabels, setVocabLabels] = useState({})
 
   useEffect(() => {
     if (!open || !itemId) return
@@ -21,8 +22,26 @@ export default function GenericViewDrawer({ collection, itemId, open, onClose, o
     codeReadApi.get(collection, itemId)
       .then((data) => { if (active) setItem(data) })
       .catch((err) => { if (active) setError(err.message) })
+    const kinds = [...new Set((meta?.fields || []).filter((field) => field.vocab).map((field) => field.vocab))]
+    Promise.all(kinds.map(async (kind) => {
+      const data = await codeReadApi.listVocab(kind)
+      return [kind, new Map((data.items || []).map((entry) => [entry.id, entry.name]))]
+    })).then((entries) => { if (active) setVocabLabels(Object.fromEntries(entries)) })
+      .catch(() => {})
     return () => { active = false }
-  }, [open, collection, itemId])
+  }, [open, collection, itemId, meta])
+
+  const displayValue = (field, value) => {
+    if (field.vocab) {
+      const labels = vocabLabels[field.vocab]
+      if (Array.isArray(value)) {
+        return value.map((id) => labels?.get(id) || `#${id}`).join('、') || '-'
+      }
+      return labels?.get(value) || String(value)
+    }
+    if (Array.isArray(value)) return JSON.stringify(value)
+    return String(value)
+  }
 
   const handleDelete = async () => {
     try {
@@ -82,7 +101,7 @@ export default function GenericViewDrawer({ collection, itemId, open, onClose, o
                   <div key={field.key} className='code-read-detail-item'>
                     <span className='code-read-detail-label'>{field.label}</span>
                     <span className='code-read-detail-value'>
-                      {Array.isArray(item[field.key]) ? JSON.stringify(item[field.key]) : String(item[field.key])}
+                      {displayValue(field, item[field.key])}
                     </span>
                   </div>
                 ))}

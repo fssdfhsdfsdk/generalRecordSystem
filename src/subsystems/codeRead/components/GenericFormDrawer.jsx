@@ -13,6 +13,8 @@ function toForm(item, meta) {
       form[field.key] = value === undefined || value === null || value === ''
         ? '[]'
         : typeof value === 'string' ? value : JSON.stringify(value, null, 2)
+    } else if (field.type === 'tags' || field.type === 'vocabMulti') {
+      form[field.key] = Array.isArray(value) ? value : []
     } else {
       form[field.key] = value ?? ''
     }
@@ -166,6 +168,8 @@ export default function GenericFormDrawer({ collection, open, itemId, onClose, o
         value = value === '' ? undefined : Number(value)
       } else if (field.type === 'vocab') {
         value = value === '' ? undefined : Number(value)
+      } else if (field.type === 'tags' || field.type === 'vocabMulti') {
+        value = Array.isArray(value) ? value : []
       }
       if (value !== undefined) payload[field.key] = value
     })

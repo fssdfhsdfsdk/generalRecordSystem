@@ -64,6 +64,13 @@ class CodeReadStoreTestCase(unittest.TestCase):
         with self.assertRaises(ApiError):
             store.fetch_entity(self.conn, "nodes", node["id"])
 
+    def test_empty_array_like_fields_are_tolerated(self):
+        repo = store.create_entity(self.conn, "repositories", {
+            "name": "NoTags", "tags": "", "languages": "",
+        })
+        self.assertEqual(repo["tags"], [])
+        self.assertEqual(repo["languages"], [])
+
     def test_title_and_content_search_are_separate(self):
         repo = self.create_repo(
             "Alpha", description_md="包含特殊标记 ZZZMARK", evaluation_md=" eval ZZZMARK"

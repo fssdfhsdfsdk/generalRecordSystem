@@ -842,6 +842,8 @@ def _tag_map(conn) -> dict:
 
 
 def _set_tags(conn, entity_type: str, entity_id: int, raw_tags) -> None:
+    if raw_tags is None or raw_tags == "":
+        raw_tags = []
     tags = unique_tags(raw_tags)
     if len(tags) > MAX_TAGS:
         raise ApiError(400, f"最多绑定 {MAX_TAGS} 个标签")
@@ -1106,6 +1108,8 @@ def update_entity(conn: sqlite3.Connection, collection: str, item_id: int, paylo
 
 def _set_repo_extras(conn, repository_id: int, languages, resources) -> None:
     if languages is not None:
+        if languages == "":
+            languages = []
         if not isinstance(languages, list):
             raise ApiError(400, "languages 必须是数组")
         conn.execute(
