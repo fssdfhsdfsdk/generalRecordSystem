@@ -16,9 +16,11 @@ import argparse
 import hashlib
 import json
 import os
+import shutil
 import ssl
 import subprocess
 import sys
+import tempfile
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -27,11 +29,14 @@ from pathlib import Path
 
 USER_AGENT = "general-record-system-data-release"
 MANIFEST_MARKER = "data-manifest-sha256:"
+UPLOAD_MARKER = "data-upload-assets:"
 DEFAULT_KEEP = 5
 DEFAULT_API = "https://api.github.com"
 DEFAULT_UPLOADS = "https://uploads.github.com"
 TOKEN_ENV_NAMES = ("GRS_GITHUB_TOKEN", "GITHUB_TOKEN", "GH_TOKEN")
 PROXY_ENV_NAMES = ("GRS_PROXY", "HTTP_PROXY", "HTTPS_PROXY", "http_proxy", "https_proxy")
+SEVENZIP_ENV_NAMES = ("GRS_7ZIP_PATH", "GRS_7Z_PATH")
+TRUTHY = {"1", "true", "yes", "on"}
 
 
 class ReleaseError(RuntimeError):
@@ -48,6 +53,106 @@ def log(message, quiet=False):
 
 def warn(message):
     print(f"warning: {message}", file=sys.stderr, flush=True)
+
+
+def _env_bool(name):
+    return os.environ.get(name, "").strip().lower() in TRUTHY
+
+
+def compression_config(args):
+    """Resolve optional 7z compression from CLI flags and .env defaults."""
+    compress = args.compress
+    if compress is None:
+        compress = _env_bool("GRS_DATA_COMPRESS")
+    encrypt = args.encrypt
+    if encrypt is None:
+        encrypt = _env_bool("GRS_DATA_ENCRYPT")
+    password = args.password
+    if password is None:
+        password = os.environ.get("GRS_DATA_PASSWORD", "")
+
+    if encrypt and not compress:
+        raise ReleaseError("加密必须先启用压缩（--compress / GRS_DATA_COMPRESS=1）")
+
+    exe_value = args.seven_zip
+    if not exe_value:
+        for name in SEVENZIP_ENV_NAMES:
+            value = os.environ.get(name, "").strip()
+            if value:
+                exe_value = value
+                break
+
+    exe = None
+    if compress:
+        if not exe_value:
+            raise ReleaseError(
+                "已启用压缩，但未配置 7-Zip 路径。请在 .env 设置 "
+                "GRS_7ZIP_PATH=\"C:\\\\Program Files\\\\7-Zip\\\\7z.exe\"，"
+                "或使用 --7z-path。"
+            )
+        exe = Path(exe_value).expanduser()
+        if not exe.is_file():
+            raise ReleaseError(f"7-Zip 可执行文件不存在：{exe}")
+        if encrypt and not password:
+            raise ReleaseError(
+                "已启用加密但未提供密码。请设置 GRS_DATA_PASSWORD 或使用 --password。"
+            )
+
+    return {
+        "enabled": bool(compress),
+        "encrypt": bool(encrypt),
+        "password": password or "",
+        "exe": exe,
+    }
+
+
+def create_archive(config, data_dir, stamp):
+    """Create an encrypted or plain 7z archive outside data_dir."""
+    temp_dir = Path(tempfile.mkdtemp(prefix="grs-data-release-"))
+    archive = temp_dir / f"data-{stamp}.7z"
+    cmd = [str(config["exe"]), "a", "-t7z", "-y"]
+    if config["encrypt"]:
+        cmd.extend([f"-p{config['password']}", "-mhe=on"])
+    cmd.extend([str(archive), "."])
+    try:
+        result = subprocess.run(
+            cmd,
+            cwd=str(data_dir),
+            check=True,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+        )
+    except (OSError, subprocess.CalledProcessError) as exc:
+        shutil.rmtree(temp_dir, ignore_errors=True)
+        detail = getattr(exc, "stderr", "") or ""
+        raise ReleaseError(f"7z 压缩失败：{exc} {detail[:500]}".strip()) from exc
+    if not archive.is_file():
+        shutil.rmtree(temp_dir, ignore_errors=True)
+        raise ReleaseError("7z 未生成压缩包")
+    return archive, temp_dir
+
+
+def archive_upload_item(archive):
+    payload = archive.read_bytes()
+    return {
+        "path": archive.name,
+        "asset": archive.name,
+        "size": len(payload),
+        "sha256": hashlib.sha256(payload).hexdigest(),
+        "_payload": payload,
+    }
+
+
+def cleanup_archive(archive, temp_dir):
+    if archive is not None:
+        try:
+            Path(archive).unlink(missing_ok=True)
+        except OSError as exc:
+            warn(f"could not remove archive {archive}: {exc}")
+    if temp_dir is not None:
+        shutil.rmtree(Path(temp_dir), ignore_errors=True)
 
 
 def run_git(args, cwd):
@@ -202,6 +307,17 @@ def manifest_hash(files):
     return hashlib.sha256(payload).hexdigest()
 
 
+def upload_marker(upload_items):
+    payload = [
+        {"name": item["asset"], "size": item["size"], "sha256": item["sha256"]}
+        for item in upload_items
+    ]
+    return (
+        f"{UPLOAD_MARKER} "
+        + json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    )
+
+
 def format_size(size):
     units = ("B", "KB", "MB", "GB")
     value = float(size)
@@ -342,19 +458,26 @@ def data_releases(releases):
     return items
 
 
-def release_matches(release, files, fingerprint):
+def release_matches(release, files, fingerprint, upload_items=None, check_assets=True):
     if not release:
         return False
     body = release.get("body") or ""
     if f"{MANIFEST_MARKER} {fingerprint}" not in body:
         return False
+    if not check_assets:
+        return True
     remote = {
         asset.get("name"): asset.get("size")
         for asset in release.get("assets", [])
         if asset.get("name")
     }
-    local = {item["asset"]: item["size"] for item in files}
-    return remote == local
+    expected = upload_items if upload_items is not None else files
+    local = {item["asset"]: item["size"] for item in expected}
+    if remote != local:
+        return False
+    if upload_items is not None and upload_marker(expected) not in body:
+        return False
+    return True
 
 
 def create_release(api, repo, token, tag, target, name, body):
@@ -451,7 +574,12 @@ def upload_asset(uploads, repo, token, release_id, item, payload):
     )
 
 
-def build_body(sha, subject, branch, files, fingerprint):
+def build_body(sha, subject, branch, files, fingerprint, upload_items=None, compression=None):
+    if compression and compression.get("enabled"):
+        mode = "7z 加密压缩包" if compression.get("encrypt") else "7z 压缩包"
+        upload_text = f"- 上传方式：{mode}（单文件）"
+    else:
+        upload_text = "- 上传方式：逐文件"
     lines = [
         "数据目录自动快照（本地 pre-push 钩子，`git push` 时触发）。",
         "",
@@ -459,6 +587,7 @@ def build_body(sha, subject, branch, files, fingerprint):
         f"- 分支：{branch or 'detached HEAD'}",
         f"- 文件数：{len(files)}",
         f"- 数据指纹：`{fingerprint}`",
+        upload_text,
         "",
         "<details><summary>文件清单</summary>",
         "",
@@ -470,14 +599,9 @@ def build_body(sha, subject, branch, files, fingerprint):
             f"| `{item['path']}` | {format_size(item['size'])} | "
             f"`{item['sha256']}` |"
         )
-    lines.extend(
-        [
-            "",
-            "</details>",
-            "",
-            f"{MANIFEST_MARKER} {fingerprint}",
-        ]
-    )
+    lines.extend(["", "</details>", "", f"{MANIFEST_MARKER} {fingerprint}"])
+    if upload_items is not None:
+        lines.append(upload_marker(upload_items))
     return "\n".join(lines)
 
 
@@ -528,6 +652,43 @@ def parse_args():
         "--insecure",
         action="store_true",
         help="disable TLS certificate verification (temporary troubleshooting only)",
+    )
+    parser.add_argument(
+        "--compress",
+        dest="compress",
+        action="store_true",
+        default=None,
+        help="upload data/ as one 7z archive (default: off; env GRS_DATA_COMPRESS=1)",
+    )
+    parser.add_argument(
+        "--no-compress",
+        dest="compress",
+        action="store_false",
+        help="disable 7z compression even if GRS_DATA_COMPRESS=1",
+    )
+    parser.add_argument(
+        "--encrypt",
+        dest="encrypt",
+        action="store_true",
+        default=None,
+        help="encrypt the 7z archive (requires --password / GRS_DATA_PASSWORD)",
+    )
+    parser.add_argument(
+        "--no-encrypt",
+        dest="encrypt",
+        action="store_false",
+        help="disable archive encryption even if GRS_DATA_ENCRYPT=1",
+    )
+    parser.add_argument(
+        "--password",
+        default=None,
+        help="7z archive password (default: GRS_DATA_PASSWORD)",
+    )
+    parser.add_argument(
+        "--7z-path",
+        dest="seven_zip",
+        default=None,
+        help="path to 7z.exe (default: GRS_7ZIP_PATH / GRS_7Z_PATH)",
     )
     parser.add_argument(
         "--keep",
@@ -591,6 +752,10 @@ def main():
 
     files, payloads = collect_files(data_dir)
     fingerprint = manifest_hash(files)
+    comp = compression_config(args)
+    if comp["enabled"]:
+        mode = "加密 7z 压缩包" if comp["encrypt"] else "7z 压缩包"
+        log(f"upload mode: {mode} (single asset)", args.quiet)
 
     if args.dry_run and not (args.token or detect_token()):
         print_manifest(files, fingerprint)
@@ -641,7 +806,11 @@ def main():
 
     releases = data_releases(list_releases(api, repo, token))
     latest = releases[0] if releases else None
-    changed = args.force or not release_matches(latest, files, fingerprint)
+    # In compressed mode the remote asset list cannot be compared to local files
+    # until the archive exists; the fingerprint marker is enough to detect no-op.
+    changed = args.force or not release_matches(
+        latest, files, fingerprint, check_assets=not comp["enabled"]
+    )
 
     if not changed:
         log("data unchanged since the latest data-* release; skip", args.quiet)
@@ -669,10 +838,15 @@ def main():
     tag = f"data-{stamp}-{sha[:7]}"
     local_time = datetime.now().astimezone().strftime("%Y-%m-%d %H:%M:%S")
     name = f"数据快照 {local_time} ({sha[:7]})"
-    body = build_body(sha, subject, branch, files, fingerprint)
 
     if args.dry_run:
         print_manifest(files, fingerprint)
+        if comp["enabled"]:
+            log(
+                f"dry-run: would upload one 7z archive data-{stamp}.7z"
+                f"{' (encrypted)' if comp['encrypt'] else ''}",
+                args.quiet,
+            )
         log(
             f"dry-run: would create {tag} on {targets[0] if targets else default_branch} "
             f"with {len(files)} file(s)",
@@ -685,37 +859,62 @@ def main():
             )
         return 0
 
-    release, actual_tag = create_release_with_retry(
-        api, repo, token, tag, targets, name, body
-    )
-    log(f"created release {actual_tag}: {release.get('html_url', '')}", args.quiet)
-
+    archive = None
+    temp_dir = None
     try:
-        for item in files:
-            log(f"upload {item['path']} ({format_size(item['size'])})", args.quiet)
-            upload_asset(
-                uploads,
-                repo,
-                token,
-                release["id"],
-                item,
-                payloads[item["path"]],
-            )
-    except Exception:
-        warn("upload failed; deleting the incomplete release")
+        upload_items = files
+        if comp["enabled"]:
+            archive, temp_dir = create_archive(comp, data_dir, stamp)
+            item = archive_upload_item(archive)
+            upload_items = [item]
+            log(f"archive {item['asset']} ({format_size(item['size'])})", args.quiet)
+
+        body = build_body(
+            sha,
+            subject,
+            branch,
+            files,
+            fingerprint,
+            upload_items=upload_items if comp["enabled"] else None,
+            compression=comp if comp["enabled"] else None,
+        )
+        release, actual_tag = create_release_with_retry(
+            api, repo, token, tag, targets, name, body
+        )
+        log(f"created release {actual_tag}: {release.get('html_url', '')}", args.quiet)
+
         try:
-            delete_release(api, repo, token, release)
-        except Exception as cleanup_error:  # noqa: BLE001 - best effort cleanup
-            warn(f"could not clean up release {actual_tag}: {cleanup_error}")
-        raise
+            for item in upload_items:
+                log(
+                    f"upload {item['asset']} ({format_size(item['size'])})",
+                    args.quiet,
+                )
+                payload = item.get("_payload") or payloads[item["path"]]
+                upload_asset(
+                    uploads,
+                    repo,
+                    token,
+                    release["id"],
+                    item,
+                    payload,
+                )
+        except Exception:
+            warn("upload failed; deleting the incomplete release")
+            try:
+                delete_release(api, repo, token, release)
+            except Exception as cleanup_error:  # noqa: BLE001 - best effort cleanup
+                warn(f"could not clean up release {actual_tag}: {cleanup_error}")
+            raise
 
-    log(f"published {len(files)} file(s) to {actual_tag}", args.quiet)
+        log(f"published {len(upload_items)} asset(s) to {actual_tag}", args.quiet)
 
-    if not args.no_prune:
-        all_releases = data_releases(list_releases(api, repo, token))
-        prune_releases(api, repo, token, all_releases, args.keep, args.quiet)
+        if not args.no_prune:
+            all_releases = data_releases(list_releases(api, repo, token))
+            prune_releases(api, repo, token, all_releases, args.keep, args.quiet)
 
-    return 0
+        return 0
+    finally:
+        cleanup_archive(archive, temp_dir)
 
 
 if __name__ == "__main__":

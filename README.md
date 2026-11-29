@@ -869,6 +869,24 @@ npm run install:hooks
 4. 指纹不同则创建 `data-<UTC时间>-<短SHA>` Release，上传全部文件；
 5. 删除第 6 个及更早的 `data-*` Release 及其 Git 标签。
 
+#### 3.1 可选 7z 压缩包模式
+
+默认仍是逐文件上传。需要改为上传**一个压缩包**时，在 `.env` 中配置：
+
+```dotenv
+GRS_DATA_COMPRESS=1
+GRS_7ZIP_PATH="C:\Program Files\7-Zip\7z.exe"
+# 可选：加密压缩包（必须同时设置密码）
+# GRS_DATA_ENCRYPT=1
+# GRS_DATA_PASSWORD=your-password
+```
+
+- `GRS_DATA_COMPRESS=1`：把 `data/` 下全部文件打成一个 `data-<UTC时间>.7z`，只上传这一个资产；
+- `GRS_DATA_ENCRYPT=1` + `GRS_DATA_PASSWORD`：使用 `-p<password> -mhe=on` 加密压缩包及其文件名；
+- 压缩包在系统临时目录生成，不在 `data/` 内，上传成功或任何失败后都会自动删除；
+- 数据指纹仍按**原始文件**计算，因此切换压缩模式不会误判为数据变化；Release 正文会记录上传方式与压缩包资产摘要；
+- 命令行可用 `--compress` / `--no-compress`、`--encrypt` / `--no-encrypt`、`--password`、`--7z-path` 覆盖 `.env`；未配置 7-Zip 路径、路径不存在或加密缺密码会明确报错。
+
 Release 正文记录本地提交 SHA、分支、文件清单与数据指纹。数据 Release 使用 `make_latest=false`，不会抢占产品 Release 的 Latest 标记，可在 Releases 页面按 `data-` 标签查找。
 
 钩子在 push **完成之前**运行，因此标签指向 push 前远端分支的最新提交；本次提交的准确 SHA 记录在 Release 正文中。如果 push 被拒绝，Release 仍会保留，可手动删除。

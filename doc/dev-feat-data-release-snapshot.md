@@ -751,6 +751,31 @@ Remove-Item .git\hooks\pre-push
 
 ---
 
+## 9.1 可选 7z 压缩与加密
+
+默认行为仍是把 `data/` 下的文件逐个上传，旧配置和已有 Release 不受影响。新增可选压缩包模式：
+
+| 配置项 | 说明 |
+| --- | --- |
+| `GRS_DATA_COMPRESS=1` | 启用压缩包模式，上传单个 `data-<stamp>.7z` |
+| `GRS_7ZIP_PATH` / `GRS_7Z_PATH` | 7-Zip 可执行文件，例如 `C:\Program Files\7-Zip\7z.exe` |
+| `GRS_DATA_ENCRYPT=1` | 对压缩包加密，需同时设置密码 |
+| `GRS_DATA_PASSWORD` | 加密密码 |
+
+实现要点：
+
+- `compression_config()` 统一解析 CLI 与 `.env`；`--compress` / `--no-compress`、`--encrypt` / `--no-encrypt` 可覆盖 `.env`；
+- 校验：启用压缩必须有可用的 7-Zip 路径；启用加密必须先启用压缩并提供密码；
+- `create_archive()` 在系统临时目录创建压缩包，以 `data_dir` 为工作目录调用 7z，避免把压缩包放进 `data/`；
+- 加密命令使用 `-p<password> -mhe=on`，同时隐藏文件名；
+- `archive_upload_item()` 计算压缩包的大小与 SHA-256；
+- 发布流程在 `try/finally` 中包裹压缩、建 Release、上传和清理：上传成功或任何失败都会删除临时压缩包与临时目录；
+- 数据指纹仍按原始文件计算；Release 正文用 `data-upload-assets:` 记录本次资产名称、大小与 SHA-256；
+- `release_matches()` 支持传入 `upload_items`：压缩模式先按指纹判断是否存在变化，避免每次 push 都误判；上传完成后用资产摘要继续比对；
+- 命令行新增 `--compress`、`--no-compress`、`--encrypt`、`--no-encrypt`、`--password`、`--7z-path`。
+
+---
+
 ## 10. 已知限制与后续可改进
 
 | 限制 | 说明 | 可能的改进 |
@@ -758,7 +783,7 @@ Remove-Item .git\hooks\pre-push
 | 仅本地 push 触发 | 网页端提交、其他机器 push 不会触发 | 在私有数据仓库侧用 Actions 补充 |
 | 标签 commit 可能落后 | `pre-push` 在推送前执行 | 后台等待远端 ref 更新后再发布 |
 | 数据公开 | 当前仓库公开，资产所有人可见 | 改为私有仓库或私有数据仓库 |
-| 无加密 | Release 资产是原始 SQLite 文件 | 上传前用 `age` / GPG 加密 |
+| 默认无加密 | 默认逐文件上传；可配置 7z 加密压缩包 | 需要时设置 `GRS_DATA_COMPRESS=1` + `GRS_DATA_ENCRYPT=1` |
 | 全量上传 | 每次变化都上传全部文件 | 按哈希做增量/去重 |
 | 无并发锁 | 两个进程同时发布可能竞争 | 本地文件锁或分布式锁 |
 | 无自动恢复 | 只能人工下载 Release 资产 | 增加 `--restore <tag>` 子命令 |
