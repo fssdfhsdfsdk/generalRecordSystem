@@ -4,16 +4,16 @@ import codeReadApi from '../api'
 import Markdown from '../../../components/Markdown'
 import TagPill from '../../../components/TagPill'
 import EmptyState from '../../../components/EmptyState'
-import { collectionMeta } from '../codeReadMeta'
-import RelationGroups from './RelationGroups'
+import { collectionForEntityType, collectionMeta } from '../codeReadMeta'
+import RelationPanel from './RelationPanel'
 import UrlLink, { httpUrl } from './UrlLink'
 
 export default function GenericViewDrawer({ collection, itemId, open, onClose, onEdit, onDeleted }) {
   const meta = collectionMeta(collection)
   const [item, setItem] = useState(null)
   const [error, setError] = useState('')
-  const [relationOpen, setRelationOpen] = useState(false)
   const [vocabLabels, setVocabLabels] = useState({})
+  const [related, setRelated] = useState(null)
 
   useEffect(() => {
     if (!open || !itemId) return
@@ -86,8 +86,7 @@ export default function GenericViewDrawer({ collection, itemId, open, onClose, o
           item ? (
             <Space>
               {collection === 'notes' ? <Button size='small' onClick={handleToQuestion}>转为问题</Button> : null}
-              <Button size='small' onClick={() => setRelationOpen(true)}>关系</Button>
-              <Button size='small' onClick={onEdit}>编辑</Button>
+              {onEdit ? <Button size='small' onClick={onEdit}>编辑</Button> : null}
               <Popconfirm title='确认删除？关联关系与标签会一并清理' onConfirm={handleDelete}>
                 <Button size='small' danger>删除</Button>
               </Popconfirm>
@@ -149,15 +148,27 @@ export default function GenericViewDrawer({ collection, itemId, open, onClose, o
                 </section>
               )
             })}
+            <section className='code-read-detail-section'>
+              <RelationPanel
+                entityType={meta?.entityType}
+                entityId={itemId}
+                onOpenEntity={(type, id) => {
+                  const targetCollection = collectionForEntityType(type)
+                  if (targetCollection) setRelated({ collection: targetCollection, id })
+                  else message.warning('该类型暂无可展开的详情页面')
+                }}
+              />
+            </section>
           </div>
         ) : null}
       </Drawer>
-      {item ? (
-        <RelationGroups
-          entityType={meta?.entityType}
-          entityId={itemId}
-          open={relationOpen}
-          onClose={() => setRelationOpen(false)}
+      {related ? (
+        <GenericViewDrawer
+          collection={related.collection}
+          itemId={related.id}
+          open={!!related}
+          onClose={() => setRelated(null)}
+          onDeleted={() => setRelated(null)}
         />
       ) : null}
     </>

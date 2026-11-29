@@ -4,6 +4,7 @@ import codeReadApi from '../api'
 import MarkdownEditor from '../../../components/MarkdownEditor'
 import FuzzyTagSelect from '../../../components/FuzzyTagSelect'
 import { collectionMeta } from '../codeReadMeta'
+import RelationPanel from './RelationPanel'
 
 function toForm(item, meta) {
   const form = {}
@@ -28,10 +29,12 @@ export default function GenericFormDrawer({ collection, open, itemId, onClose, o
   const [saving, setSaving] = useState(false)
   const [options, setOptions] = useState({})
   const [tags, setTags] = useState([])
+  const [activeId, setActiveId] = useState(itemId)
 
   useEffect(() => {
     if (!open || !meta) return
     let active = true
+    setActiveId(itemId)
     const load = async () => {
       const item = itemId ? await codeReadApi.get(collection, itemId) : null
       if (!active) return
@@ -154,32 +157,41 @@ export default function GenericFormDrawer({ collection, open, itemId, onClose, o
       return
     }
     const payload = {}
-    meta.fields.forEach((field) => {
-      let value = form[field.key]
-      if (field.type === 'json') {
-        try {
+    try {
+      meta.fields.forEach((field) => {
+        let value = form[field.key]
+        if (field.type === 'json') {
           value = value ? JSON.parse(value) : []
-        } catch {
-          throw new Error(`「${field.label}」不是合法的 JSON`)
+        } else if (field.type === 'number') {
+          value = value === '' || value === null ? undefined : Number(value)
+        } else if (field.type === 'source') {
+          value = value === '' ? undefined : Number(value)
+        } else if (field.type === 'vocab') {
+          value = value === '' ? undefined : Number(value)
+        } else if (field.type === 'tags' || field.type === 'vocabMulti') {
+          value = Array.isArray(value) ? value : []
         }
-      } else if (field.type === 'number') {
-        value = value === '' || value === null ? undefined : Number(value)
-      } else if (field.type === 'source') {
-        value = value === '' ? undefined : Number(value)
-      } else if (field.type === 'vocab') {
-        value = value === '' ? undefined : Number(value)
-      } else if (field.type === 'tags' || field.type === 'vocabMulti') {
-        value = Array.isArray(value) ? value : []
-      }
-      if (value !== undefined) payload[field.key] = value
-    })
+        if (value !== undefined) payload[field.key] = value
+      })
+    } catch (error) {
+      message.error(error.message || '输入格式不正确')
+      return
+    }
     setSaving(true)
     try {
-      if (itemId) await codeReadApi.update(collection, itemId, payload)
-      else await codeReadApi.create(collection, payload)
-      message.success(itemId ? '已保存' : '已创建')
+      let saved = null
+      if (activeId) {
+        saved = await codeReadApi.update(collection, activeId, payload)
+      } else {
+        saved = await codeReadApi.create(collection, payload)
+      }
+      message.success(activeId ? '已保存' : '已创建，可继续在下方添加关系')
       onSaved?.()
-      onClose?.()
+      if (!activeId && saved?.id) {
+        setActiveId(saved.id)
+      } else {
+        onClose?.()
+      }
     } catch (error) {
       if (error.message?.includes('JSON')) message.error(error.message)
       else message.error(error.message)
@@ -192,7 +204,7 @@ export default function GenericFormDrawer({ collection, open, itemId, onClose, o
 
   return (
     <Drawer
-      title={`${itemId ? '编辑' : '新建'}${meta?.label || ''}`}
+      title={`${activeId ? '编辑' : '新建'}${meta?.label || ''}`}
       open={open}
       onClose={onClose}
       width={720}
@@ -216,6 +228,13 @@ export default function GenericFormDrawer({ collection, open, itemId, onClose, o
             ))}
           </section>
         ))}
+        <section className='code-read-form-section'>
+          <RelationPanel
+            entityType={meta?.entityType}
+            entityId={activeId}
+            editable
+          />
+        </section>
       </div>
     </Drawer>
   )

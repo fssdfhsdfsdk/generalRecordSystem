@@ -1,8 +1,9 @@
 import React, { useState } from 'react'
-import { Button, Empty, Pagination } from 'antd'
+import { Button, Empty, Pagination, Popconfirm } from 'antd'
+import { DeleteOutlined } from '@ant-design/icons'
 import TitleText from '../../../components/TitleText'
 
-export default function PagedTitleList({ items = [], onItemClick, emptyText = '暂无内容' }) {
+export default function PagedTitleList({ items = [], onItemClick, onDelete, deleteTitle = '确认删除？', emptyText = '暂无内容' }) {
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(5)
   if (!items.length) return <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={emptyText} />
@@ -10,14 +11,31 @@ export default function PagedTitleList({ items = [], onItemClick, emptyText = '�
   return (
     <div className='code-read-paged-list'>
       {current.map((item) => (
-        <Button
-          key={`${item.id}-${item.title || item.name || item.other_title}`}
-          type='text'
-          className='code-read-paged-item'
-          onClick={() => onItemClick?.(item)}
+        <div
+          key={`${item.id}-${item.other_title || item.title || item.name}`}
+          className='code-read-paged-row'
         >
-          <TitleText text={item.title || item.name || item.other_title || `条目 ${item.id}`} />
-        </Button>
+          <Button
+            type='text'
+            className='code-read-paged-item'
+            disabled={!onItemClick}
+            onClick={() => onItemClick?.(item)}
+          >
+            <TitleText text={item.other_title || item.title || item.name || `条目 ${item.id}`} />
+          </Button>
+          {onDelete ? (
+            <Popconfirm title={deleteTitle} onConfirm={() => onDelete(item)}>
+              <Button
+                type='text'
+                size='small'
+                danger
+                icon={<DeleteOutlined />}
+                aria-label='删除关系'
+                onClick={(event) => event.stopPropagation()}
+              />
+            </Popconfirm>
+          ) : null}
+        </div>
       ))}
       <Pagination
         size='small'

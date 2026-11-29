@@ -8373,11 +8373,31 @@ button.tag-pill {
   margin-bottom: 16px;
 }
 
-.code-read-relation-group h3 {
+.code-read-relation-group h4 {
   display: flex;
   align-items: center;
   gap: 8px;
+  margin: 0 0 10px;
   font-size: 15px;
+}
+
+.code-read-relation-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.code-read-relation-panel-head h3 {
+  margin: 0;
+  font-size: 16px;
+}
+
+.code-read-relation-meta {
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--text-muted, #6b7280);
 }
 
 .code-read-paged-list {
@@ -8386,11 +8406,20 @@ button.tag-pill {
   gap: 6px;
 }
 
+.code-read-paged-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
 .code-read-paged-item {
   justify-content: flex-start;
   text-align: left;
   height: auto;
   padding: 2px 4px;
+  flex: 1;
+  min-width: 0;
 }
 
 .code-read-template-json {

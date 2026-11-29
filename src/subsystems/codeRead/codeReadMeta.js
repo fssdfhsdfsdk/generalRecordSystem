@@ -475,6 +475,12 @@ export function collectionMeta(key) {
   return COLLECTIONS[key] || null
 }
 
+export function collectionForEntityType(entityType) {
+  return Object.keys(COLLECTIONS).find(
+    (key) => COLLECTIONS[key].entityType === entityType,
+  ) || null
+}
+
 export function graphMeta(key) {
   return GRAPHS.find((item) => item.key === key) || GRAPHS[GRAPHS.length - 1]
 }
