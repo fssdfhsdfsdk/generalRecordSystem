@@ -8402,6 +8402,23 @@ button.tag-pill {
   font-size: 12px;
 }
 
+.code-read-url-link {
+  color: var(--link-color, #1677ff);
+  text-decoration: none;
+}
+
+.code-read-url-link:hover {
+  text-decoration: underline;
+}
+
+.code-read-resource-list {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
 .code-read-drawer-root .ant-drawer-content-wrapper {
   width: calc(100vw - var(--app-sider-width, 252px)) !important;
   max-width: calc(100vw - var(--app-sider-width, 252px));

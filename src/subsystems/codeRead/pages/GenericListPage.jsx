@@ -8,6 +8,7 @@ import codeReadApi from '../api'
 import { collectionMeta } from '../codeReadMeta'
 import GenericFormDrawer from '../components/GenericFormDrawer'
 import GenericViewDrawer from '../components/GenericViewDrawer'
+import UrlLink, { httpUrl } from '../components/UrlLink'
 
 export default function GenericListPage({ collection, initialTags = [], initialTagQ = '', tagMode = false }) {
   const meta = collectionMeta(collection)
@@ -109,6 +110,9 @@ export default function GenericListPage({ collection, initialTags = [], initialT
         if (column.vocab) {
           const options = filterOptions[`v:${column.vocab}`] || []
           return options.find((item) => item.value === value)?.label || value || '-'
+        }
+        if (typeof value === 'string' && httpUrl(value)) {
+          return <UrlLink value={value} label='打开链接' />
         }
         return <TitleText text={value || '-'} maxChars={80} />
       },

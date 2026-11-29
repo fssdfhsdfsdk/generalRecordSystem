@@ -6,6 +6,7 @@ import TagPill from '../../../components/TagPill'
 import EmptyState from '../../../components/EmptyState'
 import { collectionMeta } from '../codeReadMeta'
 import RelationGroups from './RelationGroups'
+import UrlLink, { httpUrl } from './UrlLink'
 
 export default function GenericViewDrawer({ collection, itemId, open, onClose, onEdit, onDeleted }) {
   const meta = collectionMeta(collection)
@@ -40,7 +41,11 @@ export default function GenericViewDrawer({ collection, itemId, open, onClose, o
       return labels?.get(value) || String(value)
     }
     if (Array.isArray(value)) return JSON.stringify(value)
-    return String(value)
+    const text = String(value ?? '')
+    if (!field.vocab && httpUrl(text)) {
+      return <UrlLink value={text} label={field.label} />
+    }
+    return text
   }
 
   const handleDelete = async () => {
@@ -113,6 +118,18 @@ export default function GenericViewDrawer({ collection, itemId, open, onClose, o
                 <div className='code-read-tags-row'>
                   {item.tags.map((tag) => <TagPill key={tag} name={tag} />)}
                 </div>
+              </section>
+            ) : null}
+            {item.resources?.length ? (
+              <section className='code-read-detail-section'>
+                <h3>资源地址</h3>
+                <ul className='code-read-resource-list'>
+                  {item.resources.map((resource) => (
+                    <li key={resource.id}>
+                      <UrlLink value={resource.url} label={resource.name || '打开链接'} />
+                    </li>
+                  ))}
+                </ul>
               </section>
             ) : null}
             {sections.map((section) => {
