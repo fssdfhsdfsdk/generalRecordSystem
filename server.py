@@ -36,6 +36,7 @@ from urllib.parse import parse_qs, unquote, urlparse
 
 from backend.common import (  # noqa: F401 - compatibility re-exports
     APP_VERSION,
+    DEFAULT_CODE_READ_DB,
     DEFAULT_DB,
     DEFAULT_DOC_DB,
     DEFAULT_PLAN_DB,
@@ -49,6 +50,8 @@ from backend.common import (  # noqa: F401 - compatibility re-exports
     connect,
     db_session,
 )
+from backend.code_read import api as code_read_api
+from backend.code_read import store as code_read_store
 from backend.config import ConfigError, load_config
 from backend.docs import store as docs_store
 from backend.plans import store as plans_store
@@ -80,6 +83,7 @@ class Handler(BaseHTTPRequestHandler):
     repository_db_path: Path = DEFAULT_REPOSITORY_DB
     tools_db_path: Path = DEFAULT_TOOLS_DB
     qk_db_path: Path = DEFAULT_QK_DB
+    code_read_db_path: Path = DEFAULT_CODE_READ_DB
     debug: bool = False
     group_configs: dict = {}
     default_group: str = "default"
@@ -194,6 +198,7 @@ class Handler(BaseHTTPRequestHandler):
         self.repository_db_path = Path(group["repository_db"])
         self.tools_db_path = Path(group["tools_db"])
         self.qk_db_path = Path(group["qk_db"])
+        self.code_read_db_path = Path(group["code_read_db"])
 
         if path == "/api/groups" and method == "GET":
             self._send_json(
@@ -222,6 +227,7 @@ class Handler(BaseHTTPRequestHandler):
                         "repository.db",
                         "tools.db",
                         "question_and_knowledge.db",
+                        "code_read.db",
                     ],
                 }
             )
@@ -240,8 +246,11 @@ class Handler(BaseHTTPRequestHandler):
                 tool_stats = tools_store.get_stats(conn)
             with db_session(self.qk_db_path) as conn:
                 qk_stats = qk_store.get_stats(conn)
+            with db_session(self.code_read_db_path) as conn:
+                code_read_stats = code_read_store.get_stats(conn)
             self._send_json(
                 {
+                    "code_read": code_read_stats,
                     "records": record_stats,
                     "plans": plan_stats,
                     "docs": doc_stats,
@@ -905,6 +914,14 @@ class Handler(BaseHTTPRequestHandler):
                 self._send_json(result)
                 return
 
+        # -- code reading ---------------------------------------------------
+        if path == "/api/code-read" or path.startswith("/api/code-read/"):
+            body = self._read_json() if method in ("POST", "PUT") else None
+            with db_session(self.code_read_db_path) as conn:
+                result, status = code_read_api.dispatch(conn, method, path, q, body)
+            self._send_json(result, status)
+            return
+
         # -- questions & knowledge -----------------------------------------
         if path == "/api/qk" or path.startswith("/api/qk/"):
             body = self._read_json() if method in ("POST", "PUT") else None
@@ -985,6 +1002,7 @@ def make_handler(
     qk_db_path: Path = DEFAULT_QK_DB,
     groups: dict | None = None,
     default_group: str = "default",
+    code_read_db_path: Path = DEFAULT_CODE_READ_DB,
 ):
     class BoundHandler(Handler):
         pass
@@ -995,6 +1013,7 @@ def make_handler(
     BoundHandler.repository_db_path = Path(repository_db_path)
     BoundHandler.tools_db_path = Path(tools_db_path)
     BoundHandler.qk_db_path = Path(qk_db_path)
+    BoundHandler.code_read_db_path = Path(code_read_db_path)
     BoundHandler.debug = debug
     if groups:
         BoundHandler.group_configs = {
@@ -1006,6 +1025,7 @@ def make_handler(
                 "repository_db": Path(item["repository_db"]),
                 "tools_db": Path(item["tools_db"]),
                 "qk_db": Path(item["qk_db"]),
+                "code_read_db": Path(item.get("code_read_db", code_read_db_path)),
             }
             for name, item in groups.items()
         }
@@ -1020,6 +1040,7 @@ def make_handler(
                 "repository_db": Path(repository_db_path),
                 "tools_db": Path(tools_db_path),
                 "qk_db": Path(qk_db_path),
+                "code_read_db": Path(code_read_db_path),
             }
         }
         BoundHandler.default_group = default_group
@@ -1055,6 +1076,7 @@ def create_server(
     qk_db_path: Path | None = None,
     groups: dict | None = None,
     default_group: str = "default",
+    code_read_db_path: Path | None = None,
 ) -> AppHTTPServer:
     db_path = Path(db_path)
     if plan_db_path is None:
@@ -1072,6 +1094,9 @@ def create_server(
     if qk_db_path is None:
         qk_db_path = db_path.parent / "question_and_knowledge.db"
     qk_db_path = Path(qk_db_path)
+    if code_read_db_path is None:
+        code_read_db_path = db_path.parent / "code_read.db"
+    code_read_db_path = Path(code_read_db_path)
     paths = {
         db_path.resolve(),
         plan_db_path.resolve(),
@@ -1079,11 +1104,12 @@ def create_server(
         repository_db_path.resolve(),
         tools_db_path.resolve(),
         qk_db_path.resolve(),
+        code_read_db_path.resolve(),
     }
-    if len(paths) != 6:
+    if len(paths) != 7:
         raise ValueError(
-            "records.db, plans.db, docs.db, repository.db, tools.db and "
-            "question_and_knowledge.db must be six different files"
+            "records.db, plans.db, docs.db, repository.db, tools.db, "
+            "question_and_knowledge.db and code_read.db must be seven different files"
         )
     records_store.init_db(db_path)
     plans_store.init_db(plan_db_path)
@@ -1091,6 +1117,7 @@ def create_server(
     repositories_store.init_db(repository_db_path)
     tools_store.init_db(tools_db_path)
     qk_store.init_db(qk_db_path)
+    code_read_store.init_db(code_read_db_path)
     if groups:
         for name, group in groups.items():
             for key, init in (
@@ -1100,6 +1127,7 @@ def create_server(
                 ("repository_db", repositories_store.init_db),
                 ("tools_db", tools_store.init_db),
                 ("qk_db", qk_store.init_db),
+                ("code_read_db", code_read_store.init_db),
             ):
                 init(Path(group[key]))
     server = AppHTTPServer(
@@ -1114,6 +1142,7 @@ def create_server(
             qk_db_path,
             groups,
             default_group,
+            code_read_db_path,
         ),
     )
     return server
@@ -1153,6 +1182,11 @@ def main() -> int:
         "--qk-db",
         default=None,
         help="questions & knowledge SQLite path (default from config)",
+    )
+    parser.add_argument(
+        "--code-read-db",
+        default=None,
+        help="code reading SQLite path (default from config)",
     )
     open_group = parser.add_mutually_exclusive_group()
     open_group.add_argument(
@@ -1230,6 +1264,11 @@ def main() -> int:
         if args.qk_db is not None
         else cfg.qk_db
     )
+    code_read_db_path = (
+        Path(args.code_read_db).expanduser().resolve()
+        if args.code_read_db is not None
+        else cfg.code_read_db
+    )
     if len(
         {
             db_path,
@@ -1238,11 +1277,12 @@ def main() -> int:
             repository_db_path,
             tools_db_path,
             qk_db_path,
+            code_read_db_path,
         }
-    ) != 6:
+    ) != 7:
         print(
-            "[ERROR] records, plans, docs, repository, tools and qk must use "
-            "six different database files."
+            "[ERROR] records, plans, docs, repository, tools, qk and code_read "
+            "must use seven different database files."
         )
         return 1
 
@@ -1263,6 +1303,7 @@ def main() -> int:
             ("--repository-db", args.repository_db),
             ("--tools-db", args.tools_db),
             ("--qk-db", args.qk_db),
+            ("--code-read-db", args.code_read_db),
             ("--open/--no-open", args.open_browser),
             ("--debug", args.debug),
         )
@@ -1286,6 +1327,7 @@ def main() -> int:
                 for group in cfg.groups
             },
             default_group=cfg.default_group,
+            code_read_db_path=code_read_db_path,
         )
     except ValueError as exc:
         print(f"[ERROR] Invalid database configuration: {exc}")
@@ -1312,6 +1354,7 @@ def main() -> int:
     print(f"  Repos    : {repository_db_path}")
     print(f"  Tools    : {tools_db_path}")
     print(f"  Q/K      : {qk_db_path}")
+    print(f"  CodeRead : {code_read_db_path}")
     print(
         "  Groups   : "
         + ", ".join(

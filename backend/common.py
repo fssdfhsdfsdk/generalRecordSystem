@@ -17,6 +17,7 @@ DEFAULT_DOC_DB = DATA_DIR / "docs.db"
 DEFAULT_REPOSITORY_DB = DATA_DIR / "repository.db"
 DEFAULT_TOOLS_DB = DATA_DIR / "tools.db"
 DEFAULT_QK_DB = DATA_DIR / "question_and_knowledge.db"
+DEFAULT_CODE_READ_DB = DATA_DIR / "code_read.db"
 
 MAX_BODY_BYTES = 4 * 1024 * 1024
 MAX_TITLE = 255
@@ -26,7 +27,7 @@ MAX_FIELDS = 30
 MAX_TAGS = 200
 MAX_LOG_TEXT = 10_000
 MAX_REASON = 1_000
-APP_VERSION = "1.5.0"
+APP_VERSION = "1.6.0"
 
 _C = "\x00-\x08\x0b\x0c\x0e-\x1f"
 _CONTROL_CHARS = re.compile(rf"[{_C}]")

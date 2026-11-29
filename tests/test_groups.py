@@ -24,7 +24,7 @@ class DbGroupApiTestCase(unittest.TestCase):
             root.mkdir()
             paths[name] = {key: root / f"{key}.db" for key in (
                 "records_db", "plans_db", "docs_db", "repository_db",
-                "tools_db", "qk_db",
+                "tools_db", "qk_db", "code_read_db",
             )}
 
         flat = paths["flat"]
@@ -37,6 +37,7 @@ class DbGroupApiTestCase(unittest.TestCase):
             repository_db_path=flat["repository_db"],
             tools_db_path=flat["tools_db"],
             qk_db_path=flat["qk_db"],
+            code_read_db_path=flat["code_read_db"],
             groups={
                 "alpha": {"label": "A 组", **paths["alpha"]},
                 "beta": {"label": "B 组", **paths["beta"]},
@@ -109,11 +110,13 @@ class DbGroupApiTestCase(unittest.TestCase):
         status, data = self.request("GET", "/api/overview", group="beta")
         self.assertEqual(status, 200)
         self.assertEqual(data["qk"]["questions"], 0)
+        self.assertEqual(data["code_read"]["nodes"], 0)
 
     def test_each_group_has_its_own_database_files(self):
         for name in ("alpha", "beta"):
-            target = self.temp_dir / name / "qk_db.db"
-            self.assertTrue(target.is_file(), f"missing {target}")
+            for filename in ("qk_db.db", "code_read_db.db"):
+                target = self.temp_dir / name / filename
+                self.assertTrue(target.is_file(), f"missing {target}")
 
 
 if __name__ == "__main__":

@@ -1,8 +1,8 @@
 # 拾录 · 记录、计划、阅读与技术资源工作台
 
-一个本地优先的个人工作台：**通用记录**负责保存事实、问答、根因与需求；**计划管理**负责把目标拆成节点、记录实际时间与进度变化；**书籍与文档**负责收拢书、论文、文章、技术规范与办公材料；**仓库管理**负责整理代码仓库、编程语言、资源地址与关联品；**工具管理**负责归档开发工具、支持平台、开源状态与关联品；**习题与知识管理**负责沉淀题目、答案与思维链、知识节点、参考来源以及三类关系图谱。六个子系统拥有独立的代码目录和独立的 SQLite 数据库。
+一个本地优先的个人工作台：**通用记录**负责保存事实、问答、根因与需求；**计划管理**负责把目标拆成节点、记录实际时间与进度变化；**书籍与文档**负责收拢书、论文、文章、技术规范与办公材料；**仓库管理**负责整理代码仓库、编程语言、资源地址与关联品；**工具管理**负责归档开发工具、支持平台、开源状态与关联品；**习题与知识管理**负责沉淀题目、答案与思维链、知识节点、参考来源以及三类关系图谱；**代码阅读**负责把仓库、模块、代码片段、知识、主题（架构/设计模式等）与阅读记录连成多对多网络，并用会话、笔记、假设与验证形成阅读闭环。七个子系统拥有独立的代码目录和独立的 SQLite 数据库。
 
-当前版本：**v1.5**（新增习题与知识管理子系统：`question_and_knowledge.db`、共享标签、三类关系类型与关系边、抽屉式编辑/查看）。
+当前版本：**v1.6**（新增代码阅读子系统：`code_read.db`、多对多网络关系、阅读会话 SOP、假设验证闭环、主页统计与侧边栏分区）。
 
 ![主页面](docs/screenshots/main-v15.png)
 
@@ -28,8 +28,9 @@
 > - `data/repository.db`（仓库管理）
 > - `data/tools.db`（工具管理）
 > - `data/question_and_knowledge.db`（习题与知识管理）
+> - `data/code_read.db`（代码阅读）
 
-六个数据库互不共享领域表、标签或外键。
+七个数据库互不共享领域表、标签或外键。
 
 ### 手动启动
 
@@ -44,7 +45,7 @@ python server.py --config D:\configs\grs.json --port 8790 \
   --db data/my-records.db --plan-db data/my-plans.db \
   --docs-db data/my-docs.db \
   --repository-db data/my-repository.db --tools-db data/my-tools.db \
-  --qk-db data/my-qk.db --open
+  --qk-db data/my-qk.db --code-read-db data/my-code-read.db --open
 ```
 
 ### 启动配置文件
@@ -61,6 +62,7 @@ python server.py --config D:\configs\grs.json --port 8790 \
   "repository_db": "data/repository.db",
   "tools_db": "data/tools.db",
   "qk_db": "data/question_and_knowledge.db",
+  "code_read_db": "data/code_read.db",
   "groups": [
     {
       "name": "default",
@@ -70,7 +72,8 @@ python server.py --config D:\configs\grs.json --port 8790 \
       "docs_db": "data/docs.db",
       "repository_db": "data/repository.db",
       "tools_db": "data/tools.db",
-      "qk_db": "data/question_and_knowledge.db"
+      "qk_db": "data/question_and_knowledge.db",
+      "code_read_db": "data/code_read.db"
     },
     {
       "name": "study",
@@ -80,7 +83,8 @@ python server.py --config D:\configs\grs.json --port 8790 \
       "docs_db": "data/study_docs.db",
       "repository_db": "data/study_repository.db",
       "tools_db": "data/study_tools.db",
-      "qk_db": "data/study_question_and_knowledge.db"
+      "qk_db": "data/study_question_and_knowledge.db",
+      "code_read_db": "data/study_code_read.db"
     }
   ],
   "default_group": "default",
@@ -98,7 +102,8 @@ python server.py --config D:\configs\grs.json --port 8790 \
 | `docs_db` | string | 书籍与文档 SQLite 路径 |
 | `repository_db` | string | 仓库管理 SQLite 路径 |
 | `tools_db` | string | 工具管理 SQLite 路径 |
-| `qk_db` | string | 习题与知识管理 SQLite 路径；六个数据库必须指向不同文件 |
+| `qk_db` | string | 习题与知识管理 SQLite 路径 |
+| `code_read_db` | string | 代码阅读 SQLite 路径；七个数据库必须指向不同文件 |
 | `groups` | array | 可选；多套数据库组定义。每组包含 `name`、`label` 与上述六个 `*_db` 字段 |
 | `default_group` | string | 可选；默认组名，必须是 `groups` 中定义的 `name` |
 | `open_browser` | boolean | 启动后是否自动打开浏览器 |
@@ -131,6 +136,7 @@ python server.py --config D:\configs\grs.json --port 8790 \
 | `GRS_DOCS_DB` | `docs_db` |
 | `GRS_REPOSITORY_DB` | `repository_db` |
 | `GRS_TOOLS_DB` | `tools_db` |
+| `GRS_CODE_READ_DB` | `code_read_db` |
 | `GRS_OPEN_BROWSER` | `open_browser`（1/0、true/false、yes/no、on/off） |
 | `GRS_DEBUG` | `debug`（同上） |
 
@@ -161,13 +167,14 @@ start.bat
 
 ## 主页面与导航
 
-- `/` 是固定主页面：展示通用记录、计划管理、书籍与文档、仓库管理、工具管理五个子系统入口与各自统计。
+- `/` 是固定主页面：展示七个子系统入口与各自统计，包含代码阅读的「代码片段 / 待收敛」脉冲指标。
 - 侧边栏始终包含 **「主页面」**。
 - 进入通用记录后，侧边栏切换为记录类型、标签库、标签模糊搜索、类型管理。
 - 进入计划管理后，侧边栏切换为计划总览、长远/中期/短期计划、计划标签、标签模糊搜索。
 - 进入书籍与文档后，侧边栏切换为文档总览、五类默认文档、文档标签、标签模糊搜索、类型管理；下方另有一组「笔记管理」：笔记列表、笔记标签、标签模糊搜索、类型管理。
 - 进入仓库管理后，侧边栏切换为仓库列表、编程语言管理、仓库标签管理、标签模糊搜索。
 - 进入工具管理后，侧边栏切换为工具列表、支持平台管理、工具标签管理、标签模糊搜索。
+- 进入代码阅读后，侧边栏按「代码阅读 / 记录与验证 / 沉淀与检索 / 关系与配置」四个分区切换。
 - 桌面端与移动端均支持；桌面端点击左上角折叠按钮可收起/展开侧边栏，移动端侧边栏以遮罩抽屉方式展开。
 
 ![侧边栏折叠](docs/screenshots/sidebar-collapsed.png)
@@ -436,6 +443,30 @@ start.bat
 | 习题知识关系管理 | `/qk/question-knowledge-relations` | 习题 ↔ 知识的关系类型与关系边 |
 | 类型管理 | `/qk/question-node-types` 等 | 习题/知识的节点类型与领域类型管理 |
 
+## 代码阅读
+
+代码阅读使用独立数据库 `code_read.db`，与其它六个数据库完全隔离。
+
+- **阅读对象**：仓库名称、本地路径、远程地址、分层体系、描述/评价（Markdown）、编程语言、资源地址与标签。
+- **模块地图**：目录/模块/组件层级（一层父子）、架构层、运行时环境（common/browser/node/electron 等）、职责/结构/意图、内外意义、依赖限制、黑盒接口、掌握度与阅读状态。
+- **代码片段**：目录/模块/库/接口/函数/行/变量等粒度，签名、文件与行号、函数调用级别 N、输入输出、数据流/控制流、边界与异常、资源并发、设计目的、原理映射、意义映射与黑盒结论。
+- **阅读会话**：目标驱动五步 SOP（定边界 → 找入口 → 跑通调试 → 画主干图 → 按需深潜）、时间盒与实际耗时、相关/无视清单、收敛程度与结论；可关联多个代码片段。
+- **阅读闭环**：阅读笔记（`TODRead` / `UNDORead` / `xxxNotes` / `xxxHistory` / `xxxBug` 标记，可一键转问题）、待解答问题、假设（状态变更必须有验证依据）、验证与证据、UT 用例、现象映射（代码 ↔ 现象双向）、困难与阻塞。
+- **知识沉淀**：知识节点、主题节点（架构 / 架构风格 / 设计模式 / 算法 / 原理 / 工具 / 术语 / 业务场景等）与意图/目标条目，均可参与多对多网络。
+- **多对多网络关系**：仓库之间可建立自定义依赖/参考关系；模块 ↔ 模块/代码片段/知识/主题，代码片段 ↔ 代码片段/知识/问题，知识 ↔ 知识，主题 ↔ 模块/代码片段，阅读记录/阅读目标/阅读问题均可作为网络端点。关系类型可自定义，支持有向/无向、正反向文案、允许成环规则与端点类型约束；有向禁环关系执行环路校验，无向关系自动去重，禁止自关联。
+- **检索**：标题与正文独立搜索、精确标签（AND）与模糊标签（多关键词空白分隔 AND）、类型/状态/架构层/运行时/掌握度过滤、排序与分页。
+- **模板与复习**：预置五步 SOP、分层架构（VS Code 示例）、输入输出笔记规范、化栈为面四种系统模板；复习清单按久未更新 / 掌握度低 / 仍有待解答问题生成。
+
+| 页面 | 路径 | 说明 |
+| --- | --- | --- |
+| 子系统总览 | `/code-read` | 统计卡与四个分区入口 |
+| 阅读对象 / 模块 / 代码片段 / 会话 | `/code-read/repositories` 等 | 列表、筛选、抽屉编辑与查看 |
+| 笔记 / 问题 / 假设 / 验证 / 现象 / 困难 / UT | `/code-read/notes` 等 | 阅读闭环记录 |
+| 知识 / 主题 / 意图 / 复习清单 | `/code-read/knowledge` 等 | 知识沉淀 |
+| 关系管理 / 网络总览 | `/code-read/repository-relations` 等 | 关系类型、关系边与跨实体网络 |
+| 标签管理与模糊搜索 | `/code-read/tags`、`/code-read/tag-search/{关键词}` | 独立标签词库 |
+| 词库与模板管理 | `/code-read/vocab/{kind}`、`/code-read/templates` | 架构层、Target、代码级别、类型等 |
+
 ## Markdown 与数学公式
 
 所有子系统的 Markdown 内容（记录字段、计划内容、文档笔记/感想、仓库与工具的描述/评价、习题与知识的题目/答案/知识正文）都通过同一渲染组件 `src/components/Markdown.jsx` 输出，支持 GFM 与 LaTeX 数学公式。
@@ -461,7 +492,7 @@ start.bat
 | 前端 | React 18、Ant Design 5、Vite 5 |
 | Markdown | react-markdown + remark-gfm + remark-math + rehype-katex（KaTeX） |
 | 后端 | Python 3.10+ 标准库（`http.server` + `sqlite3`） |
-| 数据库 | SQLite（WAL 模式），记录库、计划库、文档库、仓库库、工具库、习题知识库六库分离 |
+| 数据库 | SQLite（WAL 模式），记录库、计划库、文档库、仓库库、工具库、习题知识库、代码阅读库七库分离 |
 | 部署 | 前端构建为 `dist/`，由 Python 后端同源托管 |
 
 后端刻意不依赖 FastAPI/Flask：本工具是单用户本地应用，标准库足够，能做到“装好 Python 就能启动”。
@@ -481,7 +512,8 @@ start.bat
 │  ├─ docs/store.py             # 书籍与文档数据层（docs.db）
 │  ├─ repositories/store.py     # 仓库管理数据层（repository.db）
 │  ├─ tools/store.py            # 工具管理数据层（tools.db）
-│  └─ qk/                       # 习题与知识数据层与路由（question_and_knowledge.db）
+│  ├─ qk/                       # 习题与知识数据层与路由（question_and_knowledge.db）
+│  └─ code_read/                # 代码阅读数据层与路由（code_read.db）
 ├─ src/
 │  ├─ shell/                    # AppShell、主页面、动态导航、AppDataContext
 │  ├─ subsystems/
@@ -490,7 +522,8 @@ start.bat
 │  │  ├─ docs/                  # 文档页面、API、类型/标签/阅读历史/书籍笔记组件
 │  │  ├─ repositories/          # 仓库列表、语言/标签管理、表单与详情
 │  │  ├─ tools/                 # 工具列表、平台/标签管理、表单与详情
-│  │  └─ qk/                    # 习题/知识列表、类型/标签/关系管理、抽屉组件
+│  │  ├─ qk/                    # 习题/知识列表、类型/标签/关系管理、抽屉组件
+│  │  └─ codeRead/              # 代码阅读页面、通用抽屉、关系网络与词库管理
 │  ├─ components/               # 跨子系统共享组件（Markdown、标题、标签、
 │  │                            # 模糊标签选择、资源地址与关联品编辑器等）
 │  ├─ api.js                    # 记录 API + 通用 request
@@ -696,6 +729,22 @@ tools 1 ─── n tool_resources
 | GET / POST | `/api/tools/platforms?sort=name\|count&q=` | 支持平台列表 / 新建 |
 | PUT / DELETE | `/api/tools/platforms/{id}` | 重命名 / 删除支持平台 |
 
+### 代码阅读
+
+统一前缀 `/api/code-read`，列表返回 `{"items":[...],"total":n}`。
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| GET | `/api/code-read/stats` | 代码阅读统计 |
+| GET / POST | `/api/code-read/repositories` 等集合 | 阅读对象 / 模块 / 代码片段 / 会话 / 笔记 / 问题 / 假设 / 验证 / UT / 现象 / 困难 / 知识 / 主题 / 意图 / 模板 |
+| GET / PUT / DELETE | `/api/code-read/<集合>/<id>` | 详情 / 更新 / 删除 |
+| GET / POST | `/api/code-read/vocab/<kind>` | 词库列表 / 新建 |
+| GET / POST | `/api/code-read/<graph>/relation-types` | 关系类型定义 |
+| GET / POST | `/api/code-read/<graph>/relations` | 关系边（含环路校验） |
+| GET | `/api/code-read/network` | 网络关系总览 |
+| GET | `/api/code-read/relations/entity/<type>/<id>` | 某实体的关系分组 |
+| GET / POST | `/api/code-read/tags` | 标签列表 / 新建 |
+
 ## 开发
 
 ### 依赖
@@ -743,7 +792,7 @@ python -m unittest discover -s tests -v
 
 当前基线：
 
-- **70 个后端测试通过**（记录 19 + 计划 19 + 文档 16 + 仓库 4 + 工具 4 + 启动配置 8）
+- **106 个后端测试通过**（记录 19 + 计划 19 + 文档 16 + 仓库 4 + 工具 4 + 习题知识 + 代码阅读 8 + 启动配置/多组等）
 - **数学公式渲染验证通过**：`$...$`、`$$...$$`、`\(...\)`、`\[...\]` 四种定界符均渲染为 KaTeX；围栏代码块与行内代码中的 LaTeX 保持原文；转义写法不被改写；console error 为 0
 - **五子系统模糊标签搜索浏览器验证通过**：五个列表筛选栏内联模糊标签输入、五个独立模糊标签页面、URL 可分享、多关键词 AND、`tags` + `tag_q` 组合，console error 为 0
 - **仓库子系统浏览器验证通过**：名称列两行展示语言/标签、点击标签与语言筛选、标签卡片点击筛选、Markdown 描述与评价渲染、列表不含描述列、表单模糊选择与资源/关联品编辑

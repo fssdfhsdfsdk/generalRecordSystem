@@ -644,9 +644,10 @@ class DocApiTestCase(unittest.TestCase):
                 "repository.db",
                 "tools.db",
                 "question_and_knowledge.db",
+                "code_read.db",
             ],
         )
-        self.assertEqual(health["version"], "1.5.0")
+        self.assertEqual(health["version"], "1.6.0")
 
         conn = server.connect(self.docs_db_path)
         try:

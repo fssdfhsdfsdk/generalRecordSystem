@@ -1,0 +1,129 @@
+import React, { useEffect, useState } from 'react'
+import { Button, Drawer, Popconfirm, Space, Tag, message } from 'antd'
+import codeReadApi from '../api'
+import Markdown from '../../../components/Markdown'
+import TagPill from '../../../components/TagPill'
+import EmptyState from '../../../components/EmptyState'
+import { collectionMeta } from '../codeReadMeta'
+import RelationGroups from './RelationGroups'
+
+export default function GenericViewDrawer({ collection, itemId, open, onClose, onEdit, onDeleted }) {
+  const meta = collectionMeta(collection)
+  const [item, setItem] = useState(null)
+  const [error, setError] = useState('')
+  const [relationOpen, setRelationOpen] = useState(false)
+
+  useEffect(() => {
+    if (!open || !itemId) return
+    let active = true
+    setItem(null)
+    setError('')
+    codeReadApi.get(collection, itemId)
+      .then((data) => { if (active) setItem(data) })
+      .catch((err) => { if (active) setError(err.message) })
+    return () => { active = false }
+  }, [open, collection, itemId])
+
+  const handleDelete = async () => {
+    try {
+      await codeReadApi.remove(collection, itemId)
+      message.success('已删除')
+      onClose?.()
+      onDeleted?.()
+    } catch (err) {
+      message.error(err.message)
+    }
+  }
+
+  const handleToQuestion = async () => {
+    try {
+      await codeReadApi.noteToQuestion(itemId)
+      message.success('已转为待解答问题')
+    } catch (err) {
+      message.error(err.message)
+    }
+  }
+
+  const sections = item && meta
+    ? [...new Set(meta.fields.filter((field) => field.type === 'markdown').map((field) => field.section || '核心内容'))]
+    : []
+
+  const labelOf = (key) => meta?.fields?.find((field) => field.key === key)?.label || key
+
+  return (
+    <>
+      <Drawer
+        title={item ? String(item[meta?.titleField] || item.title || item.name || '详情') : '详情'}
+        open={open}
+        onClose={onClose}
+        width={720}
+        rootClassName='code-read-drawer-root'
+        extra={
+          item ? (
+            <Space>
+              {collection === 'notes' ? <Button size='small' onClick={handleToQuestion}>转为问题</Button> : null}
+              <Button size='small' onClick={() => setRelationOpen(true)}>关系</Button>
+              <Button size='small' onClick={onEdit}>编辑</Button>
+              <Popconfirm title='确认删除？关联关系与标签会一并清理' onConfirm={handleDelete}>
+                <Button size='small' danger>删除</Button>
+              </Popconfirm>
+            </Space>
+          ) : null
+        }
+      >
+        {error ? <EmptyState title='无法加载' description={error} /> : null}
+        {!item && !error ? <div className='code-read-hint'>加载中…</div> : null}
+        {item ? (
+          <div className='code-read-detail'>
+            <section className='code-read-detail-section'>
+              <h3>基本信息</h3>
+              <div className='code-read-detail-grid'>
+                {meta?.fields?.filter((field) => field.type !== 'markdown' && field.type !== 'tags' && item[field.key] !== undefined && item[field.key] !== '' && item[field.key] !== null).map((field) => (
+                  <div key={field.key} className='code-read-detail-item'>
+                    <span className='code-read-detail-label'>{field.label}</span>
+                    <span className='code-read-detail-value'>
+                      {Array.isArray(item[field.key]) ? JSON.stringify(item[field.key]) : String(item[field.key])}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </section>
+            {item.tags?.length ? (
+              <section className='code-read-detail-section'>
+                <h3>标签</h3>
+                <div className='code-read-tags-row'>
+                  {item.tags.map((tag) => <TagPill key={tag} name={tag} />)}
+                </div>
+              </section>
+            ) : null}
+            {sections.map((section) => {
+              const fields = meta.fields.filter(
+                (field) => field.type === 'markdown' && (field.section || '核心内容') === section && item[field.key],
+              )
+              if (!fields.length) return null
+              return (
+                <section key={section} className='code-read-detail-section'>
+                  <h3>{section}</h3>
+                  {fields.map((field) => (
+                    <article key={field.key} className='code-read-detail-block'>
+                      <h4>{labelOf(field.key)}</h4>
+                      <Markdown value={item[field.key]} />
+                    </article>
+                  ))}
+                </section>
+              )
+            })}
+          </div>
+        ) : null}
+      </Drawer>
+      {item ? (
+        <RelationGroups
+          entityType={meta?.entityType}
+          entityId={itemId}
+          open={relationOpen}
+          onClose={() => setRelationOpen(false)}
+        />
+      ) : null}
+    </>
+  )
+}

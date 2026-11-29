@@ -238,6 +238,37 @@ class ConfigTestCase(unittest.TestCase):
             with self.assertRaises(ConfigError, msg=str(env)):
                 load_config(self.config_path, env=env)
 
+    def test_code_read_db_defaults_and_groups(self):
+        self.write_config({
+            "groups": [
+                {"name": "default", "label": "默认组"},
+                {"name": "study", "label": "学习组"},
+            ]
+        })
+        cfg = load_config(self.config_path, env={})
+        self.assertEqual(
+            cfg.code_read_db, (self.temp_dir / "data/code_read.db").resolve()
+        )
+        self.assertEqual(
+            cfg.groups[1].code_read_db,
+            (self.temp_dir / "data/code_read_study.db").resolve(),
+        )
+        self.assertEqual(len(cfg.groups[0].paths()), 7)
+
+    def test_code_read_db_environment_and_conflict(self):
+        self.write_config({"port": 9100})
+        env = {"GRS_CODE_READ_DB": "custom/code_read.db"}
+        cfg = load_config(self.config_path, env=env)
+        self.assertEqual(
+            cfg.code_read_db, (Path.cwd() / "custom/code_read.db").resolve()
+        )
+        self.assertIn("GRS_CODE_READ_DB", cfg.overrides)
+        with self.assertRaises(ConfigError):
+            load_config(
+                self.config_path,
+                env={"GRS_CODE_READ_DB": str((self.temp_dir / "data/records.db").resolve())},
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -7,6 +7,7 @@
   "repository_db": "data/repository.db",
   "tools_db": "data/tools.db",
   "qk_db": "data/question_and_knowledge.db",
+  "code_read_db": "data/code_read.db",
   "groups": [
     {
       "name": "default",
@@ -16,7 +17,8 @@
       "docs_db": "data/docs.db",
       "repository_db": "data/repository.db",
       "tools_db": "data/tools.db",
-      "qk_db": "data/question_and_knowledge.db"
+      "qk_db": "data/question_and_knowledge.db",
+      "code_read_db": "data/code_read.db"
     },
     {
       "name": "study",
@@ -26,7 +28,8 @@
       "docs_db": "data/study_docs.db",
       "repository_db": "data/study_repository.db",
       "tools_db": "data/study_tools.db",
-      "qk_db": "data/study_question_and_knowledge.db"
+      "qk_db": "data/study_question_and_knowledge.db",
+      "code_read_db": "data/study_code_read.db"
     }
   ],
   "default_group": "default",

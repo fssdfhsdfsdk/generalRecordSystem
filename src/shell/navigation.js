@@ -12,6 +12,7 @@ export const DOCS_PREFIXES = new Set(['docs'])
 export const REPOSITORY_PREFIXES = new Set(['repositories'])
 export const TOOL_PREFIXES = new Set(['tools'])
 export const QK_PREFIXES = new Set(['qk'])
+export const CODE_READ_PREFIXES = new Set(['code-read'])
 
 export function subsystemOf(segments) {
   if (!segments.length) return 'home'
@@ -21,6 +22,7 @@ export function subsystemOf(segments) {
   if (REPOSITORY_PREFIXES.has(segments[0])) return 'repositories'
   if (TOOL_PREFIXES.has(segments[0])) return 'tools'
   if (QK_PREFIXES.has(segments[0])) return 'qk'
+  if (CODE_READ_PREFIXES.has(segments[0])) return 'code-read'
   return 'unknown'
 }
 
@@ -108,6 +110,23 @@ export function pageTitle(segments, types = [], docTypes = []) {
     }
     return typeMeta[segments[1]] || '习题与知识管理'
   }
+  if (segments[0] === 'code-read') {
+    if (segments.length === 1) return '代码阅读'
+    const [second, third] = [segments[1], segments[2]]
+    const labels = {
+      repositories: '阅读对象', modules: '模块地图', nodes: '代码片段', sessions: '阅读会话',
+      notes: '阅读笔记', questions: '待解答问题', hypotheses: '假设', verifications: '验证与证据',
+      phenomena: '现象映射', difficulties: '困难与阻塞', 'test-cases': 'UT 用例',
+      knowledge: '知识节点', topics: '主题节点', intents: '意图与目标',
+      'repository-relations': '仓库关系', 'module-relations': '模块关系',
+      'node-relations': '代码片段关系', 'knowledge-relations': '知识关系',
+      'topic-relations': '主题关系', 'cross-relations': '跨实体网络关系', network: '网络关系总览',
+      tags: '标签管理', 'tag-search': '标签模糊搜索', 'tag-filter': '标签筛选',
+      'review-list': '复习清单', templates: '模板管理', vocab: '词库管理',
+    }
+    if (second === 'vocab' && third) return `${labels.vocab} · ${third}`
+    return labels[second] || '代码阅读'
+  }
   return '未找到'
 }
 
@@ -182,6 +201,22 @@ export function breadcrumb(segments, types = [], docTypes = []) {
             ? '标签管理'
             : '关系与类型管理'
     return ['拾录', '习题与知识', section, pageTitle(segments, types, docTypes)]
+  }
+  if (subsystem === 'code-read') {
+    const second = segments[1]
+    const codeSection = [
+      'repositories', 'modules', 'nodes', 'sessions',
+    ].includes(second)
+      ? '代码阅读'
+      : [
+        'notes', 'questions', 'hypotheses', 'verifications', 'phenomena',
+        'difficulties', 'test-cases',
+      ].includes(second)
+        ? '记录与验证'
+        : ['knowledge', 'topics', 'intents', 'review-list', 'tags', 'tag-search', 'tag-filter'].includes(second)
+          ? '沉淀与检索'
+          : '关系与配置'
+    return ['拾录', '代码阅读', codeSection, pageTitle(segments, types, docTypes)]
   }
   return ['拾录', '未找到']
 }

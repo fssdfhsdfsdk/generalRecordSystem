@@ -1,0 +1,201 @@
+"""Tests for the code reading subsystem (code_read.db)."""
+
+from __future__ import annotations
+
+import sqlite3
+import tempfile
+import unittest
+from pathlib import Path
+
+from backend.common import ApiError, db_session
+from backend.code_read import api, store
+
+
+class CodeReadStoreTestCase(unittest.TestCase):
+    def setUp(self) -> None:
+        self.temp_dir = tempfile.TemporaryDirectory(prefix="grs-code-read-")
+        self.db_path = Path(self.temp_dir.name) / "code_read.db"
+        store.init_db(self.db_path)
+        self.conn = sqlite3.connect(str(self.db_path))
+        self.conn.row_factory = sqlite3.Row
+        self.conn.execute("PRAGMA foreign_keys = ON")
+
+    def tearDown(self) -> None:
+        self.conn.close()
+        self.temp_dir.cleanup()
+
+    def create_repo(self, name="Repo", **extra):
+        payload = {"name": name, "local_path": f"/src/{name}"}
+        payload.update(extra)
+        return store.create_entity(self.conn, "repositories", payload)
+
+    def create_node(self, repo_id, name="func", **extra):
+        payload = {"repository_id": repo_id, "name": name, "signature": "int f(int)"}
+        payload.update(extra)
+        return store.create_entity(self.conn, "nodes", payload)
+
+    def relation_type(self, graph, code):
+        return next(
+            item for item in store.list_relation_types(self.conn, graph)["items"]
+            if item["code"] == code
+        )
+
+    def test_init_db_seeds_once(self):
+        self.assertGreaterEqual(len(store.list_vocab(self.conn, "layers")["items"]), 9)
+        self.assertGreaterEqual(len(store.list_relation_types(self.conn, "cross")["items"]), 13)
+        self.assertEqual(len(store.list_entity(self.conn, "templates", {})["items"]), 4)
+        with db_session(self.db_path) as conn:
+            conn.execute("DELETE FROM cr_layers WHERE code = 'base'")
+        store.init_db(self.db_path)
+        with db_session(self.db_path) as conn:
+            self.assertIsNone(conn.execute(
+                "SELECT 1 FROM cr_layers WHERE code = 'base'"
+            ).fetchone())
+
+    def test_repository_and_node_crud(self):
+        repo = self.create_repo("Alpha", description_md="# 说明", tags=["代码阅读", "性能"])
+        self.assertEqual(repo["tags"], ["代码阅读", "性能"])
+        node = self.create_node(repo["id"], "parse_data", summary="解析数据", mastery=1)
+        fetched = store.fetch_entity(self.conn, "nodes", node["id"])
+        self.assertEqual(fetched["name"], "parse_data")
+        updated = store.update_entity(self.conn, "nodes", node["id"], {"mastery": 4})
+        self.assertEqual(updated["mastery"], 4)
+        store.delete_entity(self.conn, "nodes", node["id"])
+        with self.assertRaises(ApiError):
+            store.fetch_entity(self.conn, "nodes", node["id"])
+
+    def test_title_and_content_search_are_separate(self):
+        repo = self.create_repo(
+            "Alpha", description_md="包含特殊标记 ZZZMARK", evaluation_md=" eval ZZZMARK"
+        )
+        self.assertEqual(store.list_entity(self.conn, "repositories", {"q": "Alpha"})["total"], 1)
+        self.assertEqual(store.list_entity(self.conn, "repositories", {"q": "ZZZMARK"})["total"], 0)
+        self.assertEqual(
+            store.list_entity(self.conn, "repositories", {"content_q": "ZZZMARK"})["total"], 1
+        )
+        self.assertEqual(repo["name"], "Alpha")
+
+    def test_tags_exact_and_fuzzy_and(self):
+        self.create_repo("A", tags=["性能", "内存"])
+        self.create_repo("B", tags=["性能"])
+        self.create_repo("C", tags=["网络"])
+        result = store.list_entity(self.conn, "repositories", {"tags": "性能,内存"})
+        self.assertEqual(result["total"], 1)
+        self.assertEqual(result["items"][0]["name"], "A")
+        result = store.list_entity(self.conn, "repositories", {"tag_q": "性 内"})
+        self.assertEqual(result["total"], 1)
+        result = store.list_entity(self.conn, "repositories", {"tags": "性能", "tag_q": "内"})
+        self.assertEqual(result["total"], 1)
+
+    def test_relation_types_custom_self_cycle_and_undirected(self):
+        repo = self.create_repo("Rel")
+        node_a = self.create_node(repo["id"], "A")
+        node_b = self.create_node(repo["id"], "B")
+        other_repo = self.create_repo("Beta")
+        custom = store.create_relation_type(
+            self.conn, "repository",
+            {"code": "REF_IMPL", "name": "参考实现", "is_directed": 0},
+        )
+        self.assertEqual(custom["code"], "REF_IMPL")
+        self.assertFalse(custom["is_directed"])
+        relation = store.create_relation(self.conn, "repository", {
+            "source_id": repo["id"], "target_id": other_repo["id"],
+            "relation_type_id": custom["id"],
+        })
+        self.assertGreater(relation["id"], 0)
+        with self.assertRaises(ApiError):
+            store.create_relation(self.conn, "node", {
+                "source_id": node_a["id"], "target_id": node_a["id"],
+                "relation_type_id": self.relation_type("node", "CALLS")["id"],
+            })
+        undirected = self.relation_type("node", "RELATED")
+        store.create_relation(self.conn, "node", {
+            "source_id": node_a["id"], "target_id": node_b["id"],
+            "relation_type_id": undirected["id"],
+        })
+        with self.assertRaises(ApiError):
+            store.create_relation(self.conn, "node", {
+                "source_id": node_b["id"], "target_id": node_a["id"],
+                "relation_type_id": undirected["id"],
+            })
+        prerequisite = self.relation_type("node", "PREREQUISITE")
+        store.create_relation(self.conn, "node", {
+            "source_id": node_a["id"], "target_id": node_b["id"],
+            "relation_type_id": prerequisite["id"],
+        })
+        with self.assertRaises(ApiError):
+            store.create_relation(self.conn, "node", {
+                "source_id": node_b["id"], "target_id": node_a["id"],
+                "relation_type_id": prerequisite["id"],
+            })
+        with self.assertRaises(ApiError):
+            store.delete_relation_type(self.conn, "node", prerequisite["id"])
+
+    def test_cross_relation_network_and_entity_groups(self):
+        repo = self.create_repo("Cross")
+        node = self.create_node(repo["id"], "impl")
+        knowledge = store.create_entity(self.conn, "knowledge", {"title": "依赖注入"})
+        implements = self.relation_type("cross", "IMPLEMENTS")
+        edge = store.create_relation(self.conn, "cross", {
+            "source_type": "node", "source_id": node["id"],
+            "target_type": "knowledge", "target_id": knowledge["id"],
+            "relation_type_id": implements["id"],
+            "properties": {"依赖强度": "高"},
+        })
+        self.assertEqual(edge["source_title"], "impl")
+        self.assertEqual(edge["target_title"], "依赖注入")
+        network = store.network(self.conn, {"entity_type": "node", "entity_id": node["id"]})
+        self.assertEqual(network["total"], 1)
+        groups = store.entity_relations(self.conn, "node", node["id"])
+        self.assertEqual(groups["total"], 1)
+        self.assertEqual(groups["groups"][0]["code"], "IMPLEMENTS")
+        self.assertEqual(groups["groups"][0]["items"][0]["other_title"], "依赖注入")
+        with self.assertRaises(ApiError):
+            store.create_relation(self.conn, "cross", {
+                "source_type": "knowledge", "source_id": knowledge["id"],
+                "target_type": "node", "target_id": node["id"],
+                "relation_type_id": implements["id"],
+            })
+        store.delete_entity(self.conn, "nodes", node["id"])
+        self.assertEqual(store.network(self.conn, {})["total"], 0)
+
+    def test_hypothesis_requires_evidence(self):
+        repo = self.create_repo("Hypo")
+        hypothesis = store.create_entity(self.conn, "hypotheses", {
+            "repository_id": repo["id"], "statement_md": "该模块负责资源回收"
+        })
+        with self.assertRaises(ApiError) as caught:
+            store.update_entity(self.conn, "hypotheses", hypothesis["id"], {"status": "refuted"})
+        self.assertEqual(caught.exception.status, 422)
+        store.create_entity(self.conn, "verifications", {
+            "repository_id": repo["id"], "hypothesis_id": hypothesis["id"],
+            "title": "UT 验证", "type": "ut", "result": "fail",
+        })
+        updated = store.update_entity(self.conn, "hypotheses", hypothesis["id"], {"status": "refuted"})
+        self.assertEqual(updated["status"], "refuted")
+
+    def test_stats_review_and_api_dispatch(self):
+        repo = self.create_repo("Stats")
+        node = self.create_node(repo["id"], "low", mastery=1)
+        store.create_entity(self.conn, "questions", {
+            "repository_id": repo["id"], "title": "为什么？", "status": "open"
+        })
+        stats = store.get_stats(self.conn)
+        self.assertEqual(stats["repositories"], 1)
+        self.assertEqual(stats["open_questions"], 1)
+        review = store.review_list(self.conn)
+        self.assertTrue(any(item["id"] == node["id"] for item in review["items"]))
+        body, status = api.dispatch(self.conn, "GET", "/api/code-read/nodes", {}, None)
+        self.assertEqual(status, 200)
+        self.assertEqual(body["total"], 1)
+        with self.assertRaises(ApiError):
+            api.dispatch(self.conn, "POST", "/api/code-read/notes", None, None)
+        body, status = api.dispatch(
+            self.conn, "GET", f"/api/code-read/relations/entity/node/{node['id']}", {}, None
+        )
+        self.assertEqual(status, 200)
+        self.assertEqual(body["total"], 0)
+
+
+if __name__ == "__main__":
+    unittest.main()

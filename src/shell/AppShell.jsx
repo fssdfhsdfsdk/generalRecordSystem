@@ -3,6 +3,7 @@ import { Button, Layout, Menu, Spin, Tooltip } from 'antd'
 import {
   BookOutlined,
   CalendarOutlined,
+  CodeOutlined,
   DatabaseOutlined,
   ClusterOutlined,
   EditOutlined,
@@ -67,8 +68,29 @@ import KnowledgeListPage from '../subsystems/qk/pages/KnowledgeListPage'
 import QkTagsPage from '../subsystems/qk/pages/TagsPage'
 import QkTypeManagePage from '../subsystems/qk/pages/TypeManagePage'
 import QkRelationManagePage from '../subsystems/qk/pages/RelationManagePage'
+import CodeReadOverviewPage from '../subsystems/codeRead/pages/OverviewPage'
+import CodeReadListPage from '../subsystems/codeRead/pages/GenericListPage'
+import CodeReadRelationsPage from '../subsystems/codeRead/pages/RelationsPage'
+import CodeReadNetworkPage from '../subsystems/codeRead/pages/NetworkPage'
+import CodeReadTagsPage from '../subsystems/codeRead/pages/TagsPage'
+import CodeReadTagFuzzyPage from '../subsystems/codeRead/pages/TagFuzzyPage'
+import CodeReadVocabPage from '../subsystems/codeRead/pages/VocabPage'
+import CodeReadTemplatesPage from '../subsystems/codeRead/pages/TemplatesPage'
+import CodeReadReviewPage from '../subsystems/codeRead/pages/ReviewListPage'
+import { COLLECTIONS, VOCAB_KINDS } from '../subsystems/codeRead/codeReadMeta'
 
 const { Sider, Header, Content } = Layout
+
+const CODE_READ_COLLECTION_KEYS = new Set(Object.keys(COLLECTIONS))
+const CODE_READ_VOCAB_KEYS = new Set(VOCAB_KINDS.map((item) => item.key))
+const CODE_READ_GRAPH_ROUTES = {
+  'repository-relations': 'repository',
+  'module-relations': 'module',
+  'node-relations': 'node',
+  'knowledge-relations': 'knowledge',
+  'topic-relations': 'topic',
+  'cross-relations': 'cross',
+}
 
 const QK_TYPE_KEYS = new Set([
   'question-node-types',
@@ -155,6 +177,15 @@ export default function AppShell() {
       if (second === 'questions') return '/qk/questions'
       if (second === 'knowledge') return '/qk/knowledge'
       return '/qk'
+    }
+    if (route.segments[0] === 'code-read') {
+      const second = route.segments[1]
+      if (second === 'tag-search') return '/code-read/tag-search'
+      if (second === 'tag-filter') return '/code-read/tags'
+      if (second === 'vocab') return `/code-read/vocab/${route.segments[2]}`
+      if (second === 'network' || CODE_READ_GRAPH_ROUTES[second]) return `/code-read/${second}`
+      if (CODE_READ_COLLECTION_KEYS.has(second)) return `/code-read/${second}`
+      return '/code-read'
     }
     return '/'
   }, [route.segments])
@@ -412,6 +443,63 @@ export default function AppShell() {
           },
         ],
       })
+    } else if (subsystem === 'code-read') {
+      const link = (path, label, icon) => ({ key: `/code-read/${path}`, icon, label })
+      items.push({
+        key: 'code-read-core',
+        type: 'group',
+        label: '代码阅读',
+        children: [
+          link('', '子系统总览', <CodeOutlined />),
+          link('repositories', '阅读对象', <BookOutlined />),
+          link('modules', '模块地图', <ProjectOutlined />),
+          link('nodes', '代码片段', <CodeOutlined />),
+          link('sessions', '阅读会话', <CalendarOutlined />),
+        ],
+      })
+      items.push({
+        key: 'code-read-records',
+        type: 'group',
+        label: '记录与验证',
+        children: [
+          link('notes', '阅读笔记', <FileTextOutlined />),
+          link('questions', '待解答问题', <QuestionCircleOutlined />),
+          link('hypotheses', '假设', <ExperimentOutlined />),
+          link('verifications', '验证与证据', <ExperimentOutlined />),
+          link('phenomena', '现象映射', <LinkOutlined />),
+          link('difficulties', '困难与阻塞', <FlagOutlined />),
+          link('test-cases', 'UT 用例', <ExperimentOutlined />),
+        ],
+      })
+      items.push({
+        key: 'code-read-knowledge',
+        type: 'group',
+        label: '沉淀与检索',
+        children: [
+          link('knowledge', '知识节点', <ReadOutlined />),
+          link('topics', '主题节点', <BookOutlined />),
+          link('intents', '意图与目标', <EditOutlined />),
+          link('review-list', '复习清单', <ReadOutlined />),
+          link('tags', '标签管理', <TagsOutlined />),
+          link('tag-search', '标签模糊搜索', <TagsOutlined />),
+        ],
+      })
+      items.push({
+        key: 'code-read-relations',
+        type: 'group',
+        label: '关系与配置',
+        children: [
+          link('repository-relations', '仓库关系', <ClusterOutlined />),
+          link('module-relations', '模块关系', <ClusterOutlined />),
+          link('node-relations', '代码片段关系', <ClusterOutlined />),
+          link('knowledge-relations', '知识关系', <ClusterOutlined />),
+          link('topic-relations', '主题关系', <ClusterOutlined />),
+          link('cross-relations', '跨实体网络关系', <ClusterOutlined />),
+          link('network', '网络关系总览', <ClusterOutlined />),
+          link('templates', '模板管理', <SettingOutlined />),
+          ...VOCAB_KINDS.map((item) => link(`vocab/${item.key}`, `${item.label}管理`, <SettingOutlined />)),
+        ],
+      })
     } else {
       items.push({
         key: 'systems',
@@ -431,6 +519,11 @@ export default function AppShell() {
             key: '/qk',
             icon: <ExperimentOutlined />,
             label: '习题与知识管理',
+          },
+          {
+            key: '/code-read',
+            icon: <CodeOutlined />,
+            label: '代码阅读',
           },
         ],
       })
@@ -616,6 +709,52 @@ export default function AppShell() {
       if (route.segments[1]) {
         return <DocContentPage key={route.segments[1]} documentId={route.segments[1]} />
       }
+    }
+    if (route.segments[0] === 'code-read') {
+      const second = route.segments[1]
+      if (!second) return <CodeReadOverviewPage />
+      if (second === 'tag-search') {
+        return (
+          <CodeReadTagFuzzyPage
+            key={`code-read-tag-search:${route.segments.slice(2).join('/')}`}
+            query={route.segments.slice(2).join('/')}
+          />
+        )
+      }
+      if (second === 'tag-filter') {
+        const keyName = route.query.get('type') || 'nodes'
+        return (
+          <CodeReadListPage
+            key={`code-read-tag-filter:${route.segments.slice(2).join('/')}:${keyName}`}
+            collection={CODE_READ_COLLECTION_KEYS.has(keyName) ? keyName : 'nodes'}
+            initialTags={parseTags(route.segments.slice(2).join('/'))}
+            tagMode
+          />
+        )
+      }
+      if (second === 'tags') return <CodeReadTagsPage />
+      if (second === 'review-list') return <CodeReadReviewPage />
+      if (second === 'templates') return <CodeReadTemplatesPage />
+      if (second === 'vocab') {
+        const kind = route.segments[2]
+        return <CodeReadVocabPage key={kind} kind={CODE_READ_VOCAB_KEYS.has(kind) ? kind : 'layers'} />
+      }
+      if (second === 'network') return <CodeReadNetworkPage />
+      if (CODE_READ_GRAPH_ROUTES[second]) {
+        return <CodeReadRelationsPage key={second} graph={CODE_READ_GRAPH_ROUTES[second]} />
+      }
+      if (CODE_READ_COLLECTION_KEYS.has(second)) {
+        return (
+          <CodeReadListPage
+            key={`${second}:${route.query.toString()}`}
+            collection={second}
+            initialTags={parseListParam(route.query.get('tags'))}
+            initialTagQ={route.query.get('tag_q') || ''}
+            tagMode={!!route.query.get('tag_q')}
+          />
+        )
+      }
+      return <CodeReadOverviewPage />
     }
     if (route.segments[0] === 'qk') {
       if (route.segments.length === 1) return <QkOverviewPage />

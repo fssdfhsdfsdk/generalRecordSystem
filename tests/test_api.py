@@ -154,9 +154,10 @@ class ApiTestCase(unittest.TestCase):
                 "repository.db",
                 "tools.db",
                 "question_and_knowledge.db",
+                "code_read.db",
             ],
         )
-        self.assertEqual(data["version"], "1.5.0")
+        self.assertEqual(data["version"], "1.6.0")
 
     # -- types -----------------------------------------------------------
     def test_create_type_and_duplicate_name(self):

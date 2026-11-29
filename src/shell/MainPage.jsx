@@ -6,6 +6,7 @@ import {
   CalendarOutlined,
   CheckCircleOutlined,
   ClockCircleOutlined,
+  CodeOutlined,
   ExperimentOutlined,
   GithubOutlined,
   PlusOutlined,
@@ -81,6 +82,13 @@ const EMPTY = {
     recent_questions: [],
     recent_knowledge: [],
   },
+  code_read: {
+    nodes: 0,
+    sessions: 0,
+    open_questions: 0,
+    pending_hypotheses: 0,
+    relations: 0,
+  },
 }
 
 export default function MainPage() {
@@ -113,6 +121,7 @@ export default function MainPage() {
   const repositories = data.repositories || EMPTY.repositories
   const tools = data.tools || EMPTY.tools
   const qk = data.qk || EMPTY.qk
+  const codeRead = data.code_read || EMPTY.code_read
   const qkRelations =
     (qk.question_relations || 0) +
     (qk.knowledge_relations || 0) +
@@ -141,8 +150,9 @@ export default function MainPage() {
           <p>
             通用记录保存事实、问答与根因；计划管理拆解目标、记录时间与进度；
             书籍与文档管理收拢书、论文、文章、规范与办公材料；仓库管理与工具管理整理技术资源、
-            平台、标签和关联品；习题与知识管理沉淀答案思路、知识节点与关系图谱。
-            六个子系统各自拥有独立的数据文件，互不干扰。
+            平台、标签和关联品；习题与知识管理沉淀答案思路、知识节点与关系图谱；
+            代码阅读把仓库、模块、代码片段、知识与阅读记录连成多对多网络。
+            七个子系统各自拥有独立的数据文件，互不干扰。
           </p>
           <div className="main-hero-actions">
             <Button
@@ -193,6 +203,14 @@ export default function MainPage() {
             >
               进入习题与知识
             </Button>
+            <Button
+              size="large"
+              className="hero-ghost-button hero-ghost-code-read"
+              icon={<CodeOutlined />}
+              onClick={() => navigate('/code-read')}
+            >
+              进入代码阅读
+            </Button>
           </div>
         </div>
 
@@ -237,6 +255,16 @@ export default function MainPage() {
                   <span>习题 / 知识</span>
                   <strong>{qk.questions + qk.knowledge}</strong>
                   <small>{qkRelations} 条关系</small>
+                </div>
+                <div className="main-pulse-item">
+                  <span>代码片段</span>
+                  <strong>{codeRead.nodes || 0}</strong>
+                  <small>{codeRead.sessions || 0} 次阅读会话</small>
+                </div>
+                <div className="main-pulse-item">
+                  <span>待收敛</span>
+                  <strong>{(codeRead.open_questions || 0) + (codeRead.pending_hypotheses || 0)}</strong>
+                  <small>问题与待验证假设</small>
                 </div>
                 <div className="main-pulse-item">
                   <span>完成度</span>
@@ -466,6 +494,43 @@ export default function MainPage() {
             <span>答案历史</span>
             <span>知识图谱</span>
             <span>共享标签</span>
+          </div>
+        </button>
+
+        <button
+          type="button"
+          className="subsystem-card subsystem-code-read"
+          onClick={() => navigate('/code-read')}
+        >
+          <div className="subsystem-card-top">
+            <span className="subsystem-icon">
+              <CodeOutlined />
+            </span>
+            <span className="subsystem-arrow">
+              <ArrowRightOutlined />
+            </span>
+          </div>
+          <div className="subsystem-kicker">CODE READING</div>
+          <h2>代码阅读</h2>
+          <p>
+            按模块层级绘制源码认知地图，用会话、笔记、假设与验证形成可证伪的阅读闭环；
+            把仓库、代码片段、知识和主题连成多对多网络。
+          </p>
+          <div className="subsystem-stats">
+            <span>
+              <strong>{codeRead.nodes || 0}</strong> 个代码片段
+            </span>
+            <span>
+              <strong>{codeRead.relations || 0}</strong> 条关系
+            </span>
+            <span>
+              <strong>{(codeRead.open_questions || 0) + (codeRead.pending_hypotheses || 0)}</strong> 项待收敛
+            </span>
+          </div>
+          <div className="subsystem-chips">
+            <span>分层地图</span>
+            <span>假设验证</span>
+            <span>网络关系</span>
           </div>
         </button>
       </section>
