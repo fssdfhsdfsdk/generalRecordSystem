@@ -8367,6 +8367,18 @@ button.tag-pill {
   font-size: 14px;
 }
 
+.code-read-detail-block-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.code-read-detail-block-head h4 {
+  margin: 0;
+}
+
 .code-read-relation-group {
   border-top: 1px solid var(--border-color, #e5e7eb);
   padding-top: 12px;

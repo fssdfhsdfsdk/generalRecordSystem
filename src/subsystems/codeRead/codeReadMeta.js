@@ -74,8 +74,9 @@ export const COLLECTIONS = {
   modules: {
     label: '模块地图', entityType: 'module', titleField: 'name',
     description: '按目录、组件与架构层组织源码认知地图。',
+    sources: ['repositories', 'modules'],
     columns: [
-      { key: 'name', label: '模块', link: true },
+      { key: 'name', label: '模块', link: true, composite: 'module' },
       { key: 'path', label: '路径' },
       { key: 'layer_id', label: '架构层', vocab: 'layers' },
       { key: 'target_id', label: '运行时', vocab: 'targets' },
@@ -118,6 +119,8 @@ export const COLLECTIONS = {
     description: '记录函数、接口、结构体等任意粒度的代码节点。',
     columns: [
       { key: 'name', label: '名称', link: true },
+      { key: 'repository_id', label: '阅读对象', source: 'repositories' },
+      { key: 'module_id', label: '模块名', source: 'modules' },
       { key: 'signature', label: '签名' },
       { key: 'file_path', label: '文件与行号', type: 'location' },
       { key: 'mastery', label: '掌握度', type: 'mastery' },
@@ -162,6 +165,7 @@ export const COLLECTIONS = {
     description: '目标驱动的分层阅读 SOP、时间盒与收敛结论。',
     columns: [
       { key: 'title', label: '标题', link: true },
+      { key: 'repository_id', label: '阅读对象', source: 'repositories' },
       { key: 'status', label: '状态' },
       { key: 'timebox_minutes', label: '时间盒(分)' },
       { key: 'actual_minutes', label: '实际(分)' },

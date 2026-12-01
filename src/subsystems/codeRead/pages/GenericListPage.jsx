@@ -39,16 +39,24 @@ export default function GenericListPage({ collection, initialTags = [], initialT
   useEffect(() => {
     if (!meta) return
     let active = true
-    const keys = [...new Set(meta.filters.filter((item) => item.vocab || item.source).map((item) => item.vocab ? `v:${item.vocab}` : `s:${item.source}`))]
+    const declared = [
+      ...meta.filters.map((item) => (item.vocab ? `v:${item.vocab}` : item.source ? `s:${item.source}` : '')),
+      ...meta.columns.map((item) => (item.vocab ? `v:${item.vocab}` : item.source ? `s:${item.source}` : '')),
+      ...(meta.sources || []).map((source) => `s:${source}`),
+    ]
+    const keys = [...new Set(declared.filter(Boolean))]
     Promise.all(keys.map(async (key) => {
       if (key.startsWith('v:')) {
         const data = await codeReadApi.listVocab(key.slice(2))
-        return [key, (data.items || []).map((item) => ({ value: item.id, label: item.name }))]
+        return [key, (data.items || []).map((item) => ({ value: item.id, label: item.name, name: item.name }))]
       }
       const source = key.slice(2)
       const data = await codeReadApi.list(source, { limit: 500 })
       const titleKey = source === 'repositories' || source === 'nodes' || source === 'modules' ? 'name' : 'title'
-      return [key, (data.items || []).map((item) => ({ value: item.id, label: `${item[titleKey] || '未命名'} #${item.id}` }))]
+      return [key, (data.items || []).map((item) => {
+        const name = item[titleKey] || '未命名'
+        return { value: item.id, label: `${name} #${item.id}`, name }
+      })]
     })).then((entries) => {
       if (active) setFilterOptions(Object.fromEntries(entries))
     }).catch(() => {})
@@ -90,11 +98,25 @@ export default function GenericListPage({ collection, initialTags = [], initialT
 
   const columns = useMemo(() => {
     if (!meta) return []
+    const sourceName = (source, id) =>
+      (filterOptions[`s:${source}`] || []).find((item) => item.value === id)?.name
     const base = meta.columns.map((column) => ({
       title: column.label,
       dataIndex: column.key,
       key: column.key,
       render: (value, record) => {
+        if (column.composite === 'module') {
+          const repo = sourceName('repositories', record.repository_id)
+          const parent = sourceName('modules', record.parent_id)
+          const repoText = repo ? `(${repo})` : record.repository_id ? `(#${record.repository_id})` : '(无)'
+          const text = `${repoText}${parent ? `...${parent}` : ''}::${record.name || '未命名'}`
+          return (
+            <Button type='link' size='small' className='code-read-title-button'
+              onClick={() => setViewId(record.id)}>
+              <TitleText text={text} />
+            </Button>
+          )
+        }
         if (column.link) {
           return (
             <Button type='link' size='small' className='code-read-title-button'
@@ -107,6 +129,9 @@ export default function GenericListPage({ collection, initialTags = [], initialT
         if (column.type === 'mastery') return <Tag color={Number(value) >= 4 ? 'green' : 'default'}>{value || 1}</Tag>
         if (column.type === 'bool') return value ? '是' : '否'
         if (column.type === 'location') return <span>{record.file_path}{record.line_start ? `:${record.line_start}` : ''}</span>
+        if (column.source) {
+          return <TitleText text={sourceName(column.source, value) || '-'} maxChars={80} />
+        }
         if (column.vocab) {
           const options = filterOptions[`v:${column.vocab}`] || []
           return options.find((item) => item.value === value)?.label || value || '-'

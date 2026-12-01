@@ -7,6 +7,7 @@ import EmptyState from '../../../components/EmptyState'
 import { collectionForEntityType, collectionMeta } from '../codeReadMeta'
 import RelationPanel from './RelationPanel'
 import RelatedItemsPanel from './RelatedItemsPanel'
+import CopyButton from './CopyButton'
 import UrlLink, { httpUrl } from './UrlLink'
 
 export default function GenericViewDrawer({ collection, itemId, open, onClose, onEdit, onDeleted }) {
@@ -142,7 +143,13 @@ export default function GenericViewDrawer({ collection, itemId, open, onClose, o
                   <h3>{section}</h3>
                   {fields.map((field) => (
                     <article key={field.key} className='code-read-detail-block'>
-                      <h4>{labelOf(field.key)}</h4>
+                      <div className='code-read-detail-block-head'>
+                        <h4>{labelOf(field.key)}</h4>
+                        <CopyButton
+                          text={item[field.key]}
+                          label={`复制「${labelOf(field.key)}」原文`}
+                        />
+                      </div>
                       <Markdown value={item[field.key]} />
                     </article>
                   ))}
