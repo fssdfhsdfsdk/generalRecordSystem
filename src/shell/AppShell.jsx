@@ -94,6 +94,18 @@ const CODE_READ_GRAPH_ROUTES = {
   'cross-relations': 'cross',
 }
 
+const CODE_READ_RECORD_SEGMENTS = new Set([
+  'notes', 'questions', 'hypotheses', 'verifications', 'phenomena',
+  'difficulties', 'test-cases',
+])
+const CODE_READ_KNOWLEDGE_SEGMENTS = new Set([
+  'knowledge', 'topics', 'intents', 'review-list', 'tags', 'tag-search', 'tag-filter',
+])
+const CODE_READ_EXERCISE_SEGMENTS = new Set([
+  'exercises', 'exercise-answers', 'exercise-ref-answers', 'answer-thoughts',
+  'exercise-relations', 'exercise-knowledge-relations',
+])
+
 const QK_TYPE_KEYS = new Set([
   'question-node-types',
   'question-domain-types',
@@ -118,6 +130,7 @@ export default function AppShell() {
   const { types, typesLoading, docTypes, docTypesLoading } = useAppData()
   const [mobile, setMobile] = useState(false)
   const [collapsed, setCollapsed] = useState(false)
+  const [openKeys, setOpenKeys] = useState([])
 
   const subsystem = subsystemOf(route.segments)
   const title = pageTitle(route.segments, types, docTypes)
@@ -191,6 +204,28 @@ export default function AppShell() {
     }
     return '/'
   }, [route.segments])
+
+  const codeReadOpenKey = useMemo(() => {
+    if (subsystem !== 'code-read') return ''
+    const second = route.segments[1]
+    if (!second) return ''
+    if (second === 'vocab') {
+      return String(route.segments[2] || '').startsWith('exercise-')
+        ? 'code-read-exercises'
+        : 'code-read-relations'
+    }
+    if (CODE_READ_RECORD_SEGMENTS.has(second)) return 'code-read-records'
+    if (CODE_READ_KNOWLEDGE_SEGMENTS.has(second)) return 'code-read-knowledge'
+    if (CODE_READ_EXERCISE_SEGMENTS.has(second)) return 'code-read-exercises'
+    if (CODE_READ_GRAPH_ROUTES[second] || second === 'network' || second === 'templates') {
+      return 'code-read-relations'
+    }
+    return ''
+  }, [subsystem, route.segments])
+
+  useEffect(() => {
+    setOpenKeys(codeReadOpenKey ? [codeReadOpenKey] : [])
+  }, [codeReadOpenKey])
 
   const menuItems = useMemo(() => {
     const items = [
@@ -461,8 +496,8 @@ export default function AppShell() {
       })
       items.push({
         key: 'code-read-records',
-        type: 'group',
-        label: '记录与验证',
+        type: 'submenu',
+        label: <span><FileTextOutlined /> 记录与验证</span>,
         children: [
           link('notes', '阅读笔记', <FileTextOutlined />),
           link('questions', '待解答问题', <QuestionCircleOutlined />),
@@ -475,8 +510,8 @@ export default function AppShell() {
       })
       items.push({
         key: 'code-read-knowledge',
-        type: 'group',
-        label: '沉淀与检索',
+        type: 'submenu',
+        label: <span><ReadOutlined /> 沉淀与检索</span>,
         children: [
           link('knowledge', '知识节点', <ReadOutlined />),
           link('topics', '主题节点', <BookOutlined />),
@@ -488,8 +523,8 @@ export default function AppShell() {
       })
       items.push({
         key: 'code-read-exercises',
-        type: 'group',
-        label: '习题管理',
+        type: 'submenu',
+        label: <span><QuestionCircleOutlined /> 习题管理</span>,
         children: [
           link('exercises', '习题页面', <QuestionCircleOutlined />),
           link('exercise-answers', '我的答案', <EditOutlined />),
@@ -502,8 +537,8 @@ export default function AppShell() {
       })
       items.push({
         key: 'code-read-relations',
-        type: 'group',
-        label: '关系与配置',
+        type: 'submenu',
+        label: <span><ClusterOutlined /> 关系与配置</span>,
         children: [
           link('repository-relations', '仓库关系', <ClusterOutlined />),
           link('module-relations', '模块关系', <ClusterOutlined />),
@@ -513,7 +548,9 @@ export default function AppShell() {
           link('cross-relations', '跨实体网络关系', <ClusterOutlined />),
           link('network', '网络关系总览', <ClusterOutlined />),
           link('templates', '模板管理', <SettingOutlined />),
-          ...VOCAB_KINDS.map((item) => link(`vocab/${item.key}`, `${item.label}管理`, <SettingOutlined />)),
+          ...VOCAB_KINDS.filter((item) => !item.key.startsWith('exercise-')).map(
+            (item) => link(`vocab/${item.key}`, `${item.label}管理`, <SettingOutlined />),
+          ),
         ],
       })
     } else {
@@ -872,8 +909,11 @@ export default function AppShell() {
                 theme="dark"
                 mode="inline"
                 selectedKeys={[selectedKey]}
+                openKeys={openKeys}
+                onOpenChange={setOpenKeys}
                 items={menuItems}
                 onClick={({ key }) => {
+                  if (!key.startsWith('/')) return
                   navigate(key)
                   closeMobileMenu()
                 }}
@@ -884,7 +924,7 @@ export default function AppShell() {
           <div className="sider-footer">
             <div className="sider-footer-row">
               <DatabaseOutlined />
-              <span>SQLite · 六库隔离</span>
+              <span>SQLite · 七库隔离</span>
             </div>
             <div className="sider-footer-meta">
               records.db / plans.db / docs.db / repository.db / tools.db / qk.db
