@@ -89,6 +89,8 @@ const CODE_READ_GRAPH_ROUTES = {
   'node-relations': 'node',
   'knowledge-relations': 'knowledge',
   'topic-relations': 'topic',
+  'exercise-relations': 'exercise',
+  'exercise-knowledge-relations': 'exercise_knowledge',
   'cross-relations': 'cross',
 }
 
@@ -482,6 +484,20 @@ export default function AppShell() {
           link('review-list', '复习清单', <ReadOutlined />),
           link('tags', '标签管理', <TagsOutlined />),
           link('tag-search', '标签模糊搜索', <TagsOutlined />),
+        ],
+      })
+      items.push({
+        key: 'code-read-exercises',
+        type: 'group',
+        label: '习题管理',
+        children: [
+          link('exercises', '习题页面', <QuestionCircleOutlined />),
+          link('exercise-answers', '我的答案', <EditOutlined />),
+          link('exercise-ref-answers', '参考答案', <BookOutlined />),
+          link('exercise-relations', '习题关系管理', <ClusterOutlined />),
+          link('exercise-knowledge-relations', '习题知识关系管理', <ClusterOutlined />),
+          link('vocab/exercise-node-types', '习题节点类型管理', <SettingOutlined />),
+          link('vocab/exercise-domain-types', '习题领域类型管理', <SettingOutlined />),
         ],
       })
       items.push({

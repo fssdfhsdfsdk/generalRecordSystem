@@ -64,6 +64,66 @@ class CodeReadStoreTestCase(unittest.TestCase):
         with self.assertRaises(ApiError):
             store.fetch_entity(self.conn, "nodes", node["id"])
 
+    def test_upgrade_existing_database_keeps_data_and_adds_exercises(self):
+        repo = self.create_repo("旧数据")
+        self.conn.commit()
+        with db_session(self.db_path) as conn:
+            for table in (
+                "cr_exercises", "cr_exercise_answers", "cr_answer_thoughts",
+                "cr_exercise_ref_answers", "cr_exercise_node_types",
+                "cr_exercise_domain_types",
+            ):
+                conn.execute(f"DROP TABLE IF EXISTS {table}")
+            conn.execute(
+                "DELETE FROM cr_relation_types WHERE graph_code IN ('exercise', 'exercise_knowledge')"
+            )
+            conn.execute(
+                "DELETE FROM cr_relation_types WHERE code IN ('EXERCISE_SOURCE', 'EXERCISE_RELATES')"
+            )
+            conn.execute("UPDATE app_meta SET value = '1' WHERE key = 'seed_version'")
+        store.init_db(self.db_path)
+        with db_session(self.db_path) as conn:
+            self.assertEqual(
+                conn.execute("SELECT value FROM app_meta WHERE key = 'seed_version'").fetchone()["value"],
+                "2",
+            )
+            self.assertEqual(
+                conn.execute("SELECT name FROM cr_repositories WHERE id = ?", (repo["id"],)).fetchone()["name"],
+                "旧数据",
+            )
+            self.assertGreater(len(store.list_vocab(conn, "exercise-node-types")["items"]), 0)
+            self.assertGreater(len(store.list_relation_types(conn, "exercise_knowledge")["items"]), 0)
+
+    def test_exercise_answers_thoughts_and_relations(self):
+        repo = self.create_repo("ExerciseRepo")
+        exercise = store.create_entity(self.conn, "exercises", {
+            "title": "习题一", "question_md": "求值", "repository_id": repo["id"],
+        })
+        answer = store.create_entity(self.conn, "exercise-answers", {
+            "exercise_id": exercise["id"], "title": "我的答案", "answer_md": "步骤",
+            "answer_status": "correct",
+        })
+        thought = store.create_entity(self.conn, "answer-thoughts", {
+            "answer_id": answer["id"], "title": "思考过程", "thought_md": "先展开",
+        })
+        store.create_entity(self.conn, "exercise-ref-answers", {
+            "exercise_id": exercise["id"], "title": "参考答案", "ref_answer_md": "结果",
+        })
+        knowledge = store.create_entity(self.conn, "knowledge", {"title": "知识点"})
+        relation_type = store.list_relation_types(self.conn, "exercise_knowledge")["items"][0]
+        store.create_relation(self.conn, "exercise_knowledge", {
+            "source_id": exercise["id"], "target_id": knowledge["id"],
+            "relation_type_id": relation_type["id"],
+        })
+        self.assertEqual(store.fetch_entity(self.conn, "answer-thoughts", thought["id"])["answer_id"], answer["id"])
+        groups = store.entity_relations(self.conn, "exercise", exercise["id"])
+        self.assertEqual(groups["groups"][0]["graph_code"], "exercise_knowledge")
+        body, status = api.dispatch(
+            self.conn, "GET", f"/api/code-read/exercises/{exercise['id']}/knowledge-relations", {}, None
+        )
+        self.assertEqual(status, 200)
+        self.assertEqual(body["total"], 1)
+
     def test_empty_array_like_fields_are_tolerated(self):
         repo = store.create_entity(self.conn, "repositories", {
             "name": "NoTags", "tags": "", "languages": "",

@@ -5,6 +5,7 @@ import MarkdownEditor from '../../../components/MarkdownEditor'
 import FuzzyTagSelect from '../../../components/FuzzyTagSelect'
 import { collectionMeta } from '../codeReadMeta'
 import RelationPanel from './RelationPanel'
+import RelatedItemsPanel from './RelatedItemsPanel'
 
 function toForm(item, meta) {
   const form = {}
@@ -23,7 +24,7 @@ function toForm(item, meta) {
   return form
 }
 
-export default function GenericFormDrawer({ collection, open, itemId, onClose, onSaved }) {
+export default function GenericFormDrawer({ collection, open, itemId, onClose, onSaved, defaults = {} }) {
   const meta = collectionMeta(collection)
   const [form, setForm] = useState({})
   const [saving, setSaving] = useState(false)
@@ -38,7 +39,7 @@ export default function GenericFormDrawer({ collection, open, itemId, onClose, o
     const load = async () => {
       const item = itemId ? await codeReadApi.get(collection, itemId) : null
       if (!active) return
-      setForm(toForm(item, meta))
+      setForm(toForm(item || defaults, meta))
       const needVocab = [...new Set(meta.fields.filter((f) => f.vocab).map((f) => f.vocab))]
       const needSources = [...new Set(meta.fields.filter((f) => f.source).map((f) => f.source))]
       const entries = await Promise.all([
@@ -235,6 +236,17 @@ export default function GenericFormDrawer({ collection, open, itemId, onClose, o
             editable
           />
         </section>
+        {(meta?.childPanels || []).map((panel) => (
+          <section key={panel.collection} className='code-read-form-section'>
+            <RelatedItemsPanel
+              collection={panel.collection}
+              parentKey={panel.parentKey}
+              parentId={activeId}
+              title={panel.label}
+              editable
+            />
+          </section>
+        ))}
       </div>
     </Drawer>
   )

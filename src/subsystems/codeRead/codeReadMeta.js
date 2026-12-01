@@ -4,6 +4,8 @@ export const GRAPHS = [
   { key: 'node', label: '代码片段关系', entityType: 'node' },
   { key: 'knowledge', label: '知识关系', entityType: 'knowledge' },
   { key: 'topic', label: '主题关系', entityType: 'topic' },
+  { key: 'exercise', label: '习题关系', entityType: 'exercise' },
+  { key: 'exercise_knowledge', label: '习题知识关系', entityType: 'exercise' },
   { key: 'cross', label: '跨实体网络关系', entityType: '' },
 ]
 
@@ -23,6 +25,10 @@ export const ENTITY_TYPES = {
   difficulty: '困难与阻塞',
   intent: '意图/目标',
   template: '模板',
+  exercise: '习题',
+  exercise_answer: '我的答案',
+  answer_thought: '思维链',
+  exercise_ref_answer: '参考答案',
 }
 
 export const VOCAB_KINDS = [
@@ -34,6 +40,8 @@ export const VOCAB_KINDS = [
   { key: 'knowledge-types', label: '知识类型' },
   { key: 'topic-types', label: '主题类型' },
   { key: 'languages', label: '编程语言' },
+  { key: 'exercise-node-types', label: '习题节点类型' },
+  { key: 'exercise-domain-types', label: '习题领域类型' },
 ]
 
 const f = (key, label, type = 'text', extra = {}) => ({ key, label, type, ...extra })
@@ -451,12 +459,100 @@ export const COLLECTIONS = {
       f('tags', '标签', 'tags', { section: '标签' }),
     ],
   },
+  exercises: {
+    label: '习题', entityType: 'exercise', titleField: 'title',
+    description: '从习题与知识管理复制的习题模型：题干、我的答案历史与思维链、参考答案；知识节点复用代码阅读已有知识。',
+    columns: [
+      { key: 'title', label: '标题', link: true },
+      { key: 'node_type_id', label: '节点类型', vocab: 'exercise-node-types' },
+      { key: 'domain_type_id', label: '领域类型', vocab: 'exercise-domain-types' },
+      { key: 'difficulty', label: '难度' },
+      { key: 'updated_at', label: '更新时间', type: 'date' },
+    ],
+    filters: [
+      { key: 'repository_id', label: '阅读对象', source: 'repositories' },
+      { key: 'node_type_id', label: '节点类型', vocab: 'exercise-node-types' },
+      { key: 'domain_type_id', label: '领域类型', vocab: 'exercise-domain-types' },
+      { key: 'difficulty', label: '难度', options: [1, 2, 3, 4, 5].map((v) => ({ value: v, label: String(v) })) },
+    ],
+    fields: [
+      f('title', '标题', 'text', { required: true, section: '基本信息' }),
+      f('node_type_id', '节点类型', 'vocab', { vocab: 'exercise-node-types', section: '基本信息' }),
+      f('domain_type_id', '领域类型', 'vocab', { vocab: 'exercise-domain-types', section: '基本信息' }),
+      f('difficulty', '难度 1-5', 'number', { section: '基本信息' }),
+      f('repository_id', '阅读对象', 'source', { source: 'repositories', section: '基本信息' }),
+      md('question_md', '题目'),
+      f('tags', '标签', 'tags', { section: '标签' }),
+    ],
+    childPanels: [
+      { collection: 'exercise-answers', parentKey: 'exercise_id', label: '我的答案' },
+      { collection: 'exercise-ref-answers', parentKey: 'exercise_id', label: '参考答案' },
+    ],
+  },
+  'exercise-answers': {
+    label: '我的答案', entityType: 'exercise_answer', titleField: 'title',
+    columns: [
+      { key: 'title', label: '标题', link: true },
+      { key: 'answer_status', label: '答案状态' },
+      { key: 'updated_at', label: '更新时间', type: 'date' },
+    ],
+    filters: [
+      { key: 'exercise_id', label: '所属习题', source: 'exercises' },
+      { key: 'answer_status', label: '答案状态', options: [
+        { value: 'correct', label: '正确' }, { value: 'wrong', label: '错误' },
+        { value: 'unknown', label: '未知' },
+      ] },
+    ],
+    fields: [
+      f('exercise_id', '所属习题', 'source', { source: 'exercises', required: true, section: '基本信息' }),
+      f('title', '标题', 'text', { required: true, section: '基本信息' }),
+      f('answer_status', '答案状态', 'select', { section: '基本信息', options: [
+        { value: 'correct', label: '正确' }, { value: 'wrong', label: '错误' },
+        { value: 'unknown', label: '未知' },
+      ] }),
+      md('answer_md', '我的答案'),
+      f('tags', '标签', 'tags', { section: '标签' }),
+    ],
+    childPanels: [
+      { collection: 'answer-thoughts', parentKey: 'answer_id', label: '思维链' },
+    ],
+  },
+  'answer-thoughts': {
+    label: '思维链', entityType: 'answer_thought', titleField: 'title',
+    columns: [
+      { key: 'title', label: '标题', link: true },
+      { key: 'updated_at', label: '更新时间', type: 'date' },
+    ],
+    filters: [{ key: 'answer_id', label: '所属答案', source: 'exercise-answers' }],
+    fields: [
+      f('answer_id', '所属答案', 'source', { source: 'exercise-answers', required: true, section: '基本信息' }),
+      f('title', '标题', 'text', { required: true, section: '基本信息' }),
+      md('thought_md', '我的思考'),
+      f('tags', '标签', 'tags', { section: '标签' }),
+    ],
+  },
+  'exercise-ref-answers': {
+    label: '参考答案', entityType: 'exercise_ref_answer', titleField: 'title',
+    columns: [
+      { key: 'title', label: '标题', link: true },
+      { key: 'updated_at', label: '更新时间', type: 'date' },
+    ],
+    filters: [{ key: 'exercise_id', label: '所属习题', source: 'exercises' }],
+    fields: [
+      f('exercise_id', '所属习题', 'source', { source: 'exercises', required: true, section: '基本信息' }),
+      f('title', '标题', 'text', { required: true, section: '基本信息' }),
+      md('ref_answer_md', '参考答案'),
+      md('my_thought_md', '我的想法'),
+      f('tags', '标签', 'tags', { section: '标签' }),
+    ],
+  },
 }
 
 export const SECTIONS = [
   { key: '代码阅读', items: ['repositories', 'modules', 'nodes', 'sessions'] },
   { key: '记录与验证', items: ['notes', 'questions', 'hypotheses', 'verifications', 'phenomena', 'difficulties', 'test-cases'] },
   { key: '沉淀与检索', items: ['knowledge', 'topics', 'intents'] },
+  { key: '习题管理', items: ['exercises', 'exercise-answers', 'exercise-ref-answers', 'answer-thoughts'] },
 ]
 
 export const templateSeeds = [

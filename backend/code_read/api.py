@@ -38,6 +38,9 @@ def dispatch(
         if not segments:
             raise ApiError(404, "词库不存在", "not_found")
 
+    if segments[0] == "exercise-knowledge":
+        segments[0] = "exercise_knowledge"
+
     if segments == ["stats"] and method == "GET":
         return store.get_stats(conn), 200
 
@@ -49,6 +52,18 @@ def dispatch(
 
     if len(segments) == 4 and segments[:2] == ["relations", "entity"] and method == "GET":
         return store.entity_relations(conn, segments[2], _id(segments[3], "实体 ID")), 200
+
+    if len(segments) == 3 and segments[0] == "exercises" and segments[2] in (
+        "relations", "knowledge-relations"
+    ) and method == "GET":
+        result = store.entity_relations(conn, "exercise", _id(segments[1], "习题 ID"))
+        if segments[2] == "knowledge-relations":
+            groups = [
+                group for group in result["groups"]
+                if group.get("graph_code") == "exercise_knowledge"
+            ]
+            result = {"groups": groups, "total": len(groups)}
+        return result, 200
 
     if segments[0] == "tags":
         if len(segments) == 1:

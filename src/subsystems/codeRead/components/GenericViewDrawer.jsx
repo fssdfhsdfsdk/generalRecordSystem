@@ -6,6 +6,7 @@ import TagPill from '../../../components/TagPill'
 import EmptyState from '../../../components/EmptyState'
 import { collectionForEntityType, collectionMeta } from '../codeReadMeta'
 import RelationPanel from './RelationPanel'
+import RelatedItemsPanel from './RelatedItemsPanel'
 import UrlLink, { httpUrl } from './UrlLink'
 
 export default function GenericViewDrawer({ collection, itemId, open, onClose, onEdit, onDeleted }) {
@@ -159,6 +160,17 @@ export default function GenericViewDrawer({ collection, itemId, open, onClose, o
                 }}
               />
             </section>
+            {(meta?.childPanels || []).map((panel) => (
+              <section key={panel.collection} className='code-read-detail-section'>
+                <RelatedItemsPanel
+                  collection={panel.collection}
+                  parentKey={panel.parentKey}
+                  parentId={itemId}
+                  title={panel.label}
+                  editable={!!onEdit}
+                />
+              </section>
+            ))}
           </div>
         ) : null}
       </Drawer>

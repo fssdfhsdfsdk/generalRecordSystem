@@ -118,6 +118,9 @@ export function pageTitle(segments, types = [], docTypes = []) {
       notes: '阅读笔记', questions: '待解答问题', hypotheses: '假设', verifications: '验证与证据',
       phenomena: '现象映射', difficulties: '困难与阻塞', 'test-cases': 'UT 用例',
       knowledge: '知识节点', topics: '主题节点', intents: '意图与目标',
+      exercises: '习题管理', 'exercise-answers': '我的答案',
+      'exercise-ref-answers': '参考答案', 'answer-thoughts': '思维链',
+      'exercise-relations': '习题关系管理', 'exercise-knowledge-relations': '习题知识关系管理',
       'repository-relations': '仓库关系', 'module-relations': '模块关系',
       'node-relations': '代码片段关系', 'knowledge-relations': '知识关系',
       'topic-relations': '主题关系', 'cross-relations': '跨实体网络关系', network: '网络关系总览',
@@ -215,7 +218,10 @@ export function breadcrumb(segments, types = [], docTypes = []) {
         ? '记录与验证'
         : ['knowledge', 'topics', 'intents', 'review-list', 'tags', 'tag-search', 'tag-filter'].includes(second)
           ? '沉淀与检索'
-          : '关系与配置'
+          : ['exercises', 'exercise-answers', 'exercise-ref-answers', 'answer-thoughts',
+            'exercise-relations', 'exercise-knowledge-relations'].includes(second)
+            ? '习题管理'
+            : '关系与配置'
     return ['拾录', '代码阅读', codeSection, pageTitle(segments, types, docTypes)]
   }
   return ['拾录', '未找到']

@@ -23,13 +23,18 @@ from ..common import (
     unique_tags,
 )
 
-GRAPHS = ("repository", "module", "node", "knowledge", "topic", "cross")
+GRAPHS = (
+    "repository", "module", "node", "knowledge", "topic", "cross",
+    "exercise", "exercise_knowledge",
+)
 GRAPH_TYPES = {
     "repository": ("repository", "repository"),
     "module": ("module", "module"),
     "node": ("node", "node"),
     "knowledge": ("knowledge", "knowledge"),
     "topic": ("topic", "topic"),
+    "exercise": ("exercise", "exercise"),
+    "exercise_knowledge": ("exercise", "knowledge"),
 }
 
 VOCAB = {
@@ -41,6 +46,8 @@ VOCAB = {
     "knowledge-types": ("cr_knowledge_types", "知识类型"),
     "topic-types": ("cr_topic_types", "主题类型"),
     "languages": ("cr_repo_languages", "编程语言"),
+    "exercise-node-types": ("cr_exercise_node_types", "习题节点类型"),
+    "exercise-domain-types": ("cr_exercise_domain_types", "习题领域类型"),
 }
 
 VOCAB_TABLES = tuple(table for table, _ in VOCAB.values()) + ("cr_repo_languages",)
@@ -355,6 +362,43 @@ SCHEMA_SQL = "\n".join(
     created_at TEXT NOT NULL,
     UNIQUE(graph_code, source_type, source_id, target_type, target_id, relation_type_id)
 );""",
+        """CREATE TABLE IF NOT EXISTS cr_exercises (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    repository_id INTEGER REFERENCES cr_repositories(id) ON DELETE CASCADE,
+    node_type_id INTEGER REFERENCES cr_exercise_node_types(id) ON DELETE SET NULL,
+    domain_type_id INTEGER REFERENCES cr_exercise_domain_types(id) ON DELETE SET NULL,
+    title TEXT NOT NULL,
+    question_md TEXT NOT NULL DEFAULT '',
+    difficulty INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);""",
+        """CREATE TABLE IF NOT EXISTS cr_exercise_answers (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    exercise_id INTEGER NOT NULL REFERENCES cr_exercises(id) ON DELETE CASCADE,
+    title TEXT NOT NULL,
+    answer_status TEXT NOT NULL DEFAULT 'unknown',
+    answer_md TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);""",
+        """CREATE TABLE IF NOT EXISTS cr_answer_thoughts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    answer_id INTEGER NOT NULL REFERENCES cr_exercise_answers(id) ON DELETE CASCADE,
+    title TEXT NOT NULL,
+    thought_md TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);""",
+        """CREATE TABLE IF NOT EXISTS cr_exercise_ref_answers (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    exercise_id INTEGER NOT NULL REFERENCES cr_exercises(id) ON DELETE CASCADE,
+    title TEXT NOT NULL,
+    ref_answer_md TEXT NOT NULL DEFAULT '',
+    my_thought_md TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);""",
         """CREATE INDEX IF NOT EXISTS idx_cr_tag_links_entity ON cr_tag_links(entity_type, entity_id);""",
         """CREATE INDEX IF NOT EXISTS idx_cr_relations_source ON cr_relations(source_type, source_id);""",
         """CREATE INDEX IF NOT EXISTS idx_cr_relations_target ON cr_relations(target_type, target_id);""",
@@ -389,6 +433,10 @@ ENTITY_TABLE_BY_TYPE = {
     "topic": "cr_topics",
     "intent": "cr_intents",
     "template": "cr_templates",
+    "exercise": "cr_exercises",
+    "exercise_answer": "cr_exercise_answers",
+    "answer_thought": "cr_answer_thoughts",
+    "exercise_ref_answer": "cr_exercise_ref_answers",
 }
 
 ENTITIES = {
@@ -591,6 +639,46 @@ ENTITIES = {
         },
         "tags": False,
     },
+    "exercises": {
+        "table": "cr_exercises", "label": "习题", "type": "exercise",
+        "title": ["title"], "content": ["question_md"],
+        "filters": {"repository_id": "repository_id", "node_type_id": "node_type_id",
+                    "domain_type_id": "domain_type_id", "difficulty": "difficulty"},
+        "fields": {
+            "repository_id": I(), "node_type_id": I(), "domain_type_id": I(),
+            "title": RT(200), "question_md": T(), "difficulty": I(),
+        },
+        "tags": True,
+    },
+    "exercise-answers": {
+        "table": "cr_exercise_answers", "label": "我的答案", "type": "exercise_answer",
+        "title": ["title"], "content": ["answer_md"],
+        "filters": {"exercise_id": "exercise_id", "answer_status": "answer_status"},
+        "fields": {
+            "exercise_id": F("int", True, 0, 0), "title": RT(200),
+            "answer_status": T(40), "answer_md": T(),
+        },
+        "tags": True,
+    },
+    "answer-thoughts": {
+        "table": "cr_answer_thoughts", "label": "思维链", "type": "answer_thought",
+        "title": ["title"], "content": ["thought_md"],
+        "filters": {"answer_id": "answer_id"},
+        "fields": {
+            "answer_id": F("int", True, 0, 0), "title": RT(200), "thought_md": T(),
+        },
+        "tags": True,
+    },
+    "exercise-ref-answers": {
+        "table": "cr_exercise_ref_answers", "label": "参考答案", "type": "exercise_ref_answer",
+        "title": ["title"], "content": ["ref_answer_md", "my_thought_md"],
+        "filters": {"exercise_id": "exercise_id"},
+        "fields": {
+            "exercise_id": F("int", True, 0, 0), "title": RT(200),
+            "ref_answer_md": T(), "my_thought_md": T(),
+        },
+        "tags": True,
+    },
 }
 
 SEED_VOCAB = {
@@ -631,6 +719,12 @@ SEED_VOCAB = {
         ("principle", "原理"), ("tool", "工具"), ("term", "术语"),
         ("scenario", "业务场景"), ("practice", "工程实践"),
     ],
+    "exercise-node-types": [
+        ("answer", "解答"), ("proof", "证明"), ("thinking", "思考"),
+    ],
+    "exercise-domain-types": [
+        ("math", "数学"), ("physics", "物理"), ("computer", "计算机"),
+    ],
 }
 
 SEED_LANGUAGES = [
@@ -659,7 +753,19 @@ EXTRA_RELATION_TYPES = {
         ("DEPENDENCY", "被依赖", 1, "被依赖", "依赖", 1),
         ("VARIANT", "等价物/变体", 0, "等价于", "等价于", 1),
     ],
+    "exercise": [
+        ("VARIANT", "变式题", 0, "变式于", "变式于", 1),
+        ("ADVANCES", "进阶题", 1, "进阶自", "基础题是", 1),
+    ],
+    "exercise_knowledge": [
+        ("TESTS", "考察知识", 1, "考察", "被...考察", 1),
+        ("APPLIES", "应用知识", 1, "应用于", "被应用于", 1),
+    ],
     "cross": [
+        ("EXERCISE_SOURCE", "习题来源代码", 1, "来源于代码", "是习题来源", 1,
+         ["exercise"], ["node", "module"]),
+        ("EXERCISE_RELATES", "习题关联对象", 0, "关联习题", "关联习题", 1,
+         ["exercise"], ["question", "hypothesis", "difficulty"]),
         ("IMPLEMENTS", "实现/支撑", 1, "实现/支撑", "由...实现", 1,
          ["node", "module"], ["knowledge", "topic"]),
         ("VERIFIED_BY", "由代码验证", 1, "由代码验证", "验证了", 1,
@@ -717,77 +823,100 @@ SEED_TEMPLATES = [
 # 建库与种子数据
 # --------------------------------------------------------------------------
 
+def _seed_vocab(conn, kinds, stamp) -> None:
+    for kind in kinds:
+        if kind not in SEED_VOCAB:
+            continue
+        table, _ = VOCAB[kind]
+        for index, (code, name) in enumerate(SEED_VOCAB[kind]):
+            conn.execute(
+                f"INSERT OR IGNORE INTO {table} (code, name, description, sort_order, is_system, created_at) "
+                "VALUES (?, ?, '', ?, 1, ?)",
+                (code, name, index, stamp),
+            )
+
+
+def _seed_relation_types(conn, graphs, stamp) -> None:
+    for graph in graphs:
+        if graph not in GRAPHS:
+            continue
+        for code, name, directed, forward, reverse, allow_cycle in COMMON_RELATION_TYPES:
+            conn.execute(
+                "INSERT OR IGNORE INTO cr_relation_types (graph_code, code, name, description, "
+                "allowed_source_types, allowed_target_types, is_directed, forward_label, "
+                "reverse_label, allow_cycle, is_system, visual_config, created_at) "
+                "VALUES (?, ?, ?, '', '[]', '[]', ?, ?, ?, ?, 1, '{}', ?)",
+                (graph, code, name, directed, forward, reverse, allow_cycle, stamp),
+            )
+        for extra in EXTRA_RELATION_TYPES.get(graph, []):
+            if len(extra) == 8:
+                code, name, directed, forward, reverse, allow_cycle, st, tt = extra
+            else:
+                code, name, directed, forward, reverse, allow_cycle = extra
+                st, tt = [], []
+            conn.execute(
+                "INSERT OR IGNORE INTO cr_relation_types (graph_code, code, name, description, "
+                "allowed_source_types, allowed_target_types, is_directed, forward_label, "
+                "reverse_label, allow_cycle, is_system, visual_config, created_at) "
+                "VALUES (?, ?, ?, '', ?, ?, ?, ?, ?, ?, 1, '{}', ?)",
+                (graph, code, name, json.dumps(st, ensure_ascii=False),
+                 json.dumps(tt, ensure_ascii=False), directed, forward, reverse,
+                 allow_cycle, stamp),
+            )
+
+
+def _seed_templates(conn, stamp) -> None:
+    for name, desc, kind, payload in SEED_TEMPLATES:
+        if conn.execute(
+            "SELECT 1 FROM cr_templates WHERE name = ? AND is_system = 1", (name,)
+        ).fetchone():
+            continue
+        conn.execute(
+            "INSERT INTO cr_templates (name, description_md, kind, payload, is_system, created_at, updated_at) "
+            "VALUES (?, ?, ?, ?, 1, ?, ?)",
+            (name, desc, kind, json.dumps(payload, ensure_ascii=False), stamp, stamp),
+        )
+
+
+def _seed_all(conn) -> None:
+    stamp = now_text()
+    _seed_vocab(conn, VOCAB.keys(), stamp)
+    for index, name in enumerate(SEED_LANGUAGES):
+        conn.execute(
+            "INSERT OR IGNORE INTO cr_repo_languages (code, name, description, sort_order, is_system, created_at) "
+            "VALUES (?, ?, '', ?, 1, ?)",
+            (name.lower(), name, index, stamp),
+        )
+    _seed_relation_types(conn, GRAPHS, stamp)
+    _seed_templates(conn, stamp)
+    conn.execute(
+        "INSERT OR REPLACE INTO app_meta (key, value) VALUES ('seed_version', '2')"
+    )
+
+
+def _seed_v2(conn) -> None:
+    """Add exercise vocabulary and relation types to databases created before v1.6."""
+    stamp = now_text()
+    _seed_vocab(conn, ["exercise-node-types", "exercise-domain-types"], stamp)
+    _seed_relation_types(conn, ("exercise", "exercise_knowledge", "cross"), stamp)
+    conn.execute(
+        "INSERT OR REPLACE INTO app_meta (key, value) VALUES ('seed_version', '2')"
+    )
+
+
 def init_db(db_path: Path) -> None:
     Path(db_path).parent.mkdir(parents=True, exist_ok=True)
     with db_session(db_path) as conn:
         conn.execute("PRAGMA journal_mode = WAL")
+        # CREATE TABLE IF NOT EXISTS keeps existing databases intact.
         conn.executescript(SCHEMA_SQL)
         row = conn.execute(
             "SELECT value FROM app_meta WHERE key = 'seed_version'"
         ).fetchone()
-        if row is not None:
-            return
-        stamp = now_text()
-        for kind, items in SEED_VOCAB.items():
-            table, _ = VOCAB[kind]
-            for index, (code, name) in enumerate(items):
-                conn.execute(
-                    f"INSERT INTO {table} (code, name, description, sort_order, is_system, created_at) "
-                    "VALUES (?, ?, '', ?, 1, ?)",
-                    (code, name, index, stamp),
-                )
-        for index, name in enumerate(SEED_LANGUAGES):
-            conn.execute(
-                "INSERT INTO cr_repo_languages (code, name, description, sort_order, is_system, created_at) "
-                "VALUES (?, ?, '', ?, 1, ?)",
-                (name.lower(), name, index, stamp),
-            )
-        for graph in GRAPHS:
-            for code, name, directed, forward, reverse, allow_cycle in COMMON_RELATION_TYPES:
-                conn.execute(
-                    "INSERT INTO cr_relation_types (graph_code, code, name, description, "
-                    "allowed_source_types, allowed_target_types, is_directed, forward_label, "
-                    "reverse_label, allow_cycle, is_system, visual_config, created_at) "
-                    "VALUES (?, ?, ?, '', '[]', '[]', ?, ?, ?, ?, 1, '{}', ?)",
-                    (graph, code, name, directed, forward, reverse, allow_cycle, stamp),
-                )
-        for extra in EXTRA_RELATION_TYPES.get("repository", []):
-            code, name, directed, forward, reverse, allow_cycle = extra
-            conn.execute(
-                "INSERT INTO cr_relation_types (graph_code, code, name, description, "
-                "allowed_source_types, allowed_target_types, is_directed, forward_label, "
-                "reverse_label, allow_cycle, is_system, visual_config, created_at) "
-                "VALUES ('repository', ?, ?, '', '[]', '[]', ?, ?, ?, ?, 1, '{}', ?)",
-                (code, name, directed, forward, reverse, allow_cycle, stamp),
-            )
-        for extra in EXTRA_RELATION_TYPES.get("node", []):
-            code, name, directed, forward, reverse, allow_cycle = extra
-            conn.execute(
-                "INSERT INTO cr_relation_types (graph_code, code, name, description, "
-                "allowed_source_types, allowed_target_types, is_directed, forward_label, "
-                "reverse_label, allow_cycle, is_system, visual_config, created_at) "
-                "VALUES ('node', ?, ?, '', '[]', '[]', ?, ?, ?, ?, 1, '{}', ?)",
-                (code, name, directed, forward, reverse, allow_cycle, stamp),
-            )
-        for extra in EXTRA_RELATION_TYPES["cross"]:
-            code, name, directed, forward, reverse, allow_cycle, st, tt = extra
-            conn.execute(
-                "INSERT INTO cr_relation_types (graph_code, code, name, description, "
-                "allowed_source_types, allowed_target_types, is_directed, forward_label, "
-                "reverse_label, allow_cycle, is_system, visual_config, created_at) "
-                "VALUES ('cross', ?, ?, '', ?, ?, ?, ?, ?, ?, 1, '{}', ?)",
-                (code, name, json.dumps(st, ensure_ascii=False), json.dumps(tt, ensure_ascii=False),
-                 directed, forward, reverse, allow_cycle, stamp),
-            )
-        for name, desc, kind, payload in SEED_TEMPLATES:
-            conn.execute(
-                "INSERT INTO cr_templates (name, description_md, kind, payload, is_system, created_at, updated_at) "
-                "VALUES (?, ?, ?, ?, 1, ?, ?)",
-                (name, desc, kind, json.dumps(payload, ensure_ascii=False), stamp, stamp),
-            )
-        conn.execute(
-            "INSERT INTO app_meta (key, value) VALUES ('seed_version', '1')"
-        )
+        if row is None:
+            _seed_all(conn)
+        elif row["value"] == "1":
+            _seed_v2(conn)
 
 
 # --------------------------------------------------------------------------
@@ -1271,6 +1400,8 @@ VOCAB_REFERENCES = {
     "knowledge-types": [("cr_knowledge", "type_id")],
     "topic-types": [("cr_topics", "type_id")],
     "languages": [("cr_repo_language_links", "language_id")],
+    "exercise-node-types": [("cr_exercises", "node_type_id")],
+    "exercise-domain-types": [("cr_exercises", "domain_type_id")],
 }
 
 
@@ -1700,6 +1831,7 @@ def entity_relations(conn: sqlite3.Connection, entity_type: str, entity_id: int)
                 "name": item.get("name", ""),
                 "forward_label": item.get("forward_label", ""),
                 "reverse_label": item.get("reverse_label", ""),
+                "graph_code": item.get("graph_code", ""),
                 "direction": "out" if outgoing else "in",
                 "items": [],
             }
@@ -1755,6 +1887,10 @@ def get_stats(conn: sqlite3.Connection) -> dict:
         "knowledge": count("cr_knowledge"),
         "topics": count("cr_topics"),
         "intents": count("cr_intents"),
+        "exercises": count("cr_exercises"),
+        "exercise_answers": count("cr_exercise_answers"),
+        "exercise_ref_answers": count("cr_exercise_ref_answers"),
+        "answer_thoughts": count("cr_answer_thoughts"),
         "tags": count("cr_tags"),
         "relations": count("cr_relations"),
         "recent_nodes": recent_nodes,
