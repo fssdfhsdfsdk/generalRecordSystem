@@ -4,6 +4,7 @@ import codeReadApi from '../api'
 import Markdown from '../../../components/Markdown'
 import TagPill from '../../../components/TagPill'
 import EmptyState from '../../../components/EmptyState'
+import { formatShortDate } from '../../../utils'
 import { collectionForEntityType, collectionMeta } from '../codeReadMeta'
 import RelationPanel from './RelationPanel'
 import RelatedItemsPanel from './RelatedItemsPanel'
@@ -111,6 +112,19 @@ export default function GenericViewDrawer({ collection, itemId, open, onClose, o
                     </span>
                   </div>
                 ))}
+              </div>
+            </section>
+            <section className='code-read-detail-section'>
+              <h3>时间</h3>
+              <div className='code-read-detail-grid'>
+                <div className='code-read-detail-item'>
+                  <span className='code-read-detail-label'>创建时间</span>
+                  <span className='code-read-detail-value'>{formatShortDate(item.created_at)}</span>
+                </div>
+                <div className='code-read-detail-item'>
+                  <span className='code-read-detail-label'>更新时间</span>
+                  <span className='code-read-detail-value'>{formatShortDate(item.updated_at)}</span>
+                </div>
               </div>
             </section>
             {item.tags?.length ? (

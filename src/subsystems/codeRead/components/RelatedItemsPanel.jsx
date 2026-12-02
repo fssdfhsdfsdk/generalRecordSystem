@@ -17,7 +17,7 @@ export default function RelatedItemsPanel({
   const meta = collectionMeta(collection)
   const [items, setItems] = useState([])
   const [viewId, setViewId] = useState(null)
-  const [addOpen, setAddOpen] = useState(false)
+  const [form, setForm] = useState({ open: false, id: null, defaults: {} })
 
   const load = () => {
     if (!collection || !parentKey || !parentId) return
@@ -41,12 +41,16 @@ export default function RelatedItemsPanel({
     }
   }
 
+  const openAdd = () => setForm({ open: true, id: null, defaults: { [parentKey]: parentId } })
+  const openEdit = (id) => setForm({ open: true, id, defaults: {} })
+  const closeForm = () => setForm((prev) => ({ ...prev, open: false }))
+
   return (
     <div className='code-read-related-panel'>
       <div className='code-read-relation-panel-head'>
         <h3>{title || meta?.label || '关联列表'}</h3>
         {editable && parentId ? (
-          <Button size='small' type='primary' icon={<PlusOutlined />} onClick={() => setAddOpen(true)}>
+          <Button size='small' type='primary' icon={<PlusOutlined />} onClick={openAdd}>
             新增
           </Button>
         ) : null}
@@ -56,7 +60,10 @@ export default function RelatedItemsPanel({
       ) : (
         <PagedTitleList
           items={items}
-          onItemClick={(item) => setViewId(item.id)}
+          onItemClick={(item) => {
+            if (editable) openEdit(item.id)
+            else setViewId(item.id)
+          }}
           onDelete={editable ? remove : undefined}
           deleteTitle='确认删除该条目？'
           emptyText={`暂无${title || meta?.label || '关联条目'}`}
@@ -67,14 +74,15 @@ export default function RelatedItemsPanel({
         itemId={viewId}
         open={!!viewId}
         onClose={() => setViewId(null)}
+        onEdit={editable && viewId ? () => { openEdit(viewId); setViewId(null) } : undefined}
       />
       <GenericFormDrawer
         collection={collection}
-        open={addOpen}
-        itemId={null}
-        defaults={{ [parentKey]: parentId }}
-        onClose={() => setAddOpen(false)}
-        onSaved={() => { load(); setAddOpen(false) }}
+        open={form.open}
+        itemId={form.id}
+        defaults={form.defaults}
+        onClose={closeForm}
+        onSaved={() => { load(); closeForm() }}
       />
     </div>
   )

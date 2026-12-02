@@ -1,8 +1,11 @@
-import React from 'react'
+import React, { useState } from 'react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import remarkMath from 'remark-math'
 import rehypeKatex from 'rehype-katex'
+import rehypeHighlight from 'rehype-highlight'
+import { CheckOutlined, CopyOutlined } from '@ant-design/icons'
+import 'highlight.js/styles/github-dark.css'
 
 const CODE_TOKEN_OPEN = '\uE000'
 const CODE_TOKEN_CLOSE = '\uE001'
@@ -88,7 +91,65 @@ export function normalizeMathDelimiters(value) {
   )
 }
 
+function collectText(node) {
+  if (typeof node === 'string' || typeof node === 'number') return String(node)
+  if (Array.isArray(node)) return node.map(collectText).join('')
+  if (node?.props?.children !== undefined) return collectText(node.props.children)
+  return ''
+}
+
+async function writeClipboard(text) {
+  if (navigator.clipboard && window.isSecureContext) {
+    await navigator.clipboard.writeText(text)
+    return
+  }
+  const textarea = document.createElement('textarea')
+  textarea.value = text
+  textarea.style.position = 'fixed'
+  textarea.style.top = '-9999px'
+  textarea.setAttribute('readonly', '')
+  document.body.appendChild(textarea)
+  textarea.select()
+  try {
+    if (!document.execCommand('copy')) throw new Error('copy failed')
+  } finally {
+    textarea.remove()
+  }
+}
+
+function CodeBlock({ node, children, ...props }) {
+  const [copied, setCopied] = useState(false)
+  const code = collectText(children).replace(/\n$/, '')
+
+  const handleCopy = async (event) => {
+    event.stopPropagation()
+    try {
+      await writeClipboard(code)
+      setCopied(true)
+      window.setTimeout(() => setCopied(false), 1600)
+    } catch {
+      setCopied(false)
+    }
+  }
+
+  return (
+    <div className="md-code-block">
+      <button
+        type="button"
+        className="md-code-copy"
+        title={copied ? '已复制' : '复制代码'}
+        aria-label={copied ? '已复制' : '复制代码'}
+        onClick={handleCopy}
+      >
+        {copied ? <CheckOutlined /> : <CopyOutlined />}
+      </button>
+      <pre {...props}>{children}</pre>
+    </div>
+  )
+}
+
 const components = {
+  pre: CodeBlock,
   a({ node, ...props }) {
     return <a {...props} target="_blank" rel="noreferrer noopener" />
   },
@@ -108,7 +169,10 @@ const components = {
 }
 
 const remarkPlugins = [remarkGfm, remarkMath]
-const rehypePlugins = [[rehypeKatex, { throwOnError: false, strict: false }]]
+const rehypePlugins = [
+  [rehypeHighlight, { detect: true }],
+  [rehypeKatex, { throwOnError: false, strict: false }],
+]
 
 export default function Markdown({ value, empty = '暂无内容' }) {
   if (!value || !String(value).trim()) {

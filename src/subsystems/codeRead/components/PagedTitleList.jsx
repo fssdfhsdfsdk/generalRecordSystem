@@ -2,6 +2,7 @@ import React, { useState } from 'react'
 import { Button, Empty, Pagination, Popconfirm } from 'antd'
 import { DeleteOutlined } from '@ant-design/icons'
 import TitleText from '../../../components/TitleText'
+import { formatShortDate } from '../../../utils'
 
 export default function PagedTitleList({ items = [], onItemClick, onDelete, deleteTitle = '确认删除？', emptyText = '暂无内容' }) {
   const [page, setPage] = useState(1)
@@ -15,14 +16,21 @@ export default function PagedTitleList({ items = [], onItemClick, onDelete, dele
           key={`${item.id}-${item.other_title || item.title || item.name}`}
           className='code-read-paged-row'
         >
-          <Button
-            type='text'
-            className='code-read-paged-item'
-            disabled={!onItemClick}
-            onClick={() => onItemClick?.(item)}
-          >
-            <TitleText text={item.other_title || item.title || item.name || `条目 ${item.id}`} />
-          </Button>
+          <div className='code-read-paged-item-body'>
+            <Button
+              type='text'
+              className='code-read-paged-item'
+              disabled={!onItemClick}
+              onClick={() => onItemClick?.(item)}
+            >
+              <TitleText text={item.other_title || item.title || item.name || `条目 ${item.id}`} />
+            </Button>
+            {item.updated_at || item.created_at ? (
+              <span className='code-read-paged-time'>
+                {formatShortDate(item.updated_at || item.created_at)}
+              </span>
+            ) : null}
+          </div>
           {onDelete ? (
             <Popconfirm title={deleteTitle} onConfirm={() => onDelete(item)}>
               <Button
@@ -30,7 +38,7 @@ export default function PagedTitleList({ items = [], onItemClick, onDelete, dele
                 size='small'
                 danger
                 icon={<DeleteOutlined />}
-                aria-label='删除关系'
+                aria-label='删除条目'
                 onClick={(event) => event.stopPropagation()}
               />
             </Popconfirm>

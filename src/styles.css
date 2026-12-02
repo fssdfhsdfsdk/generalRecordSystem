@@ -1653,6 +1653,38 @@ button.tag-pill {
   font-size: 0.86em;
 }
 
+.md-code-block {
+  position: relative;
+}
+
+.md-code-block pre {
+  padding-top: 38px;
+}
+
+.md-code-copy {
+  position: absolute;
+  top: 8px;
+  right: 10px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  border-radius: 6px;
+  background: rgba(15, 23, 42, 0.72);
+  color: #cbd5e1;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.md-code-copy:hover {
+  background: rgba(51, 65, 85, 0.92);
+  color: #ffffff;
+}
+
 .markdown-body blockquote {
   margin: 0.9em 0;
   padding: 3px 15px;
@@ -8432,6 +8464,21 @@ button.tag-pill {
   padding: 2px 4px;
   flex: 1;
   min-width: 0;
+}
+
+.code-read-paged-item-body {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+}
+
+.code-read-paged-time {
+  flex: none;
+  font-size: 12px;
+  color: var(--text-muted, #6b7280);
 }
 
 .code-read-template-json {
