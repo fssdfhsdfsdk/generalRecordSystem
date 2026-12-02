@@ -581,6 +581,16 @@ export function collectionForEntityType(entityType) {
   ) || null
 }
 
+export const RELATION_ENTITY_TYPES = new Set(
+  Object.values(COLLECTIONS)
+    .map((item) => item.entityType)
+    .filter((type) => type && type !== 'template'),
+)
+
+export function hasRelations(entityType) {
+  return RELATION_ENTITY_TYPES.has(entityType)
+}
+
 export function graphMeta(key) {
   return GRAPHS.find((item) => item.key === key) || GRAPHS[GRAPHS.length - 1]
 }

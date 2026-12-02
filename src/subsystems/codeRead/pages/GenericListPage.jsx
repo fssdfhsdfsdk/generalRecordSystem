@@ -5,9 +5,10 @@ import PageHeader from '../../../components/PageHeader'
 import TitleText from '../../../components/TitleText'
 import TagPill from '../../../components/TagPill'
 import codeReadApi from '../api'
-import { collectionMeta } from '../codeReadMeta'
+import { collectionMeta, hasRelations } from '../codeReadMeta'
 import GenericFormDrawer from '../components/GenericFormDrawer'
 import GenericViewDrawer from '../components/GenericViewDrawer'
+import RelationDrawer from '../components/RelationDrawer'
 import UrlLink, { httpUrl } from '../components/UrlLink'
 
 export default function GenericListPage({ collection, initialTags = [], initialTagQ = '', tagMode = false }) {
@@ -26,6 +27,7 @@ export default function GenericListPage({ collection, initialTags = [], initialT
   const [formOpen, setFormOpen] = useState(false)
   const [editingId, setEditingId] = useState(null)
   const [viewId, setViewId] = useState(null)
+  const [relationTarget, setRelationTarget] = useState(null)
   const [refreshKey, setRefreshKey] = useState(0)
   const [tagOptions, setTagOptions] = useState([])
   const [filterOptions, setFilterOptions] = useState({})
@@ -159,9 +161,12 @@ export default function GenericListPage({ collection, initialTags = [], initialT
       {
         title: '操作',
         key: 'actions',
-        width: 190,
+        width: hasRelations(meta.entityType) ? 260 : 190,
         render: (_, record) => (
-          <Space size='small'>
+          <Space size='small' wrap>
+            {hasRelations(meta.entityType) ? (
+              <Button size='small' onClick={() => setRelationTarget(record)}>关系</Button>
+            ) : null}
             <Button size='small' onClick={() => setViewId(record.id)}>查看</Button>
             <Button size='small' onClick={() => { setEditingId(record.id); setFormOpen(true) }}>编辑</Button>
             <Popconfirm title='确认删除？' onConfirm={() => remove(record.id)}>
@@ -270,6 +275,12 @@ export default function GenericListPage({ collection, initialTags = [], initialT
         onClose={() => setViewId(null)}
         onDeleted={reload}
         onEdit={() => { setEditingId(viewId); setViewId(null); setFormOpen(true) }}
+      />
+      <RelationDrawer
+        entityType={meta?.entityType}
+        entityId={relationTarget?.id}
+        open={!!relationTarget}
+        onClose={() => setRelationTarget(null)}
       />
     </div>
   )

@@ -68,7 +68,9 @@ export default function RelationPanel({
           </h4>
           <PagedTitleList
             items={group.items}
-            onItemClick={editable ? undefined : (item) => onOpenEntity?.(item.other_type, item.other_id)}
+            onItemClick={onOpenEntity
+              ? (item) => onOpenEntity(item.other_type, item.other_id)
+              : undefined}
             onDelete={editable ? remove : undefined}
             deleteTitle='确认删除该关系？'
             emptyText='该类型下暂无关系'
