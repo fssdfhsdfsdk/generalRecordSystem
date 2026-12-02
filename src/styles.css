@@ -8481,6 +8481,13 @@ button.tag-pill {
   color: var(--text-muted, #6b7280);
 }
 
+.code-read-paged-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+}
+
 .code-read-template-json {
   max-height: 220px;
   overflow: auto;

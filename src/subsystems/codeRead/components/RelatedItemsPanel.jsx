@@ -60,10 +60,8 @@ export default function RelatedItemsPanel({
       ) : (
         <PagedTitleList
           items={items}
-          onItemClick={(item) => {
-            if (editable) openEdit(item.id)
-            else setViewId(item.id)
-          }}
+          onItemClick={(item) => setViewId(item.id)}
+          onEdit={editable ? (item) => openEdit(item.id) : undefined}
           onDelete={editable ? remove : undefined}
           deleteTitle='确认删除该条目？'
           emptyText={`暂无${title || meta?.label || '关联条目'}`}
