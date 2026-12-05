@@ -940,8 +940,12 @@ def _json_load(text, fallback):
 
 def _coerce(value, spec: dict):
     kind = spec["kind"]
-    if value is None:
-        return None
+    if value is None or value == "":
+        if kind == "json":
+            return "[]"
+        if kind in ("int", "number", "bool"):
+            return None
+        return ""
     if kind == "int":
         return as_int(value, "数值", allow_zero=True)
     if kind == "number":
@@ -1153,6 +1157,29 @@ def fetch_entity(conn: sqlite3.Connection, collection: str, item_id: int) -> dic
     return item
 
 
+def _check_module_parent(conn, module_id: int | None, parent_id) -> None:
+    """Allow arbitrary module depth but reject self-reference and cycles."""
+    if parent_id in (None, ""):
+        return
+    parent_id = as_int(parent_id, "父模块")
+    if module_id is not None and parent_id == module_id:
+        raise ApiError(400, "模块不能关联自己")
+    seen: set[int] = set()
+    current = parent_id
+    while current:
+        if current in seen:
+            raise ApiError(400, "模块父子关系不能成环")
+        seen.add(current)
+        if module_id is not None and current == module_id:
+            raise ApiError(400, "模块父子关系不能成环")
+        row = conn.execute(
+            "SELECT parent_id FROM cr_modules WHERE id = ?", (current,)
+        ).fetchone()
+        if row is None:
+            raise ApiError(400, f"父模块不存在：{current}")
+        current = row["parent_id"]
+
+
 def create_entity(conn: sqlite3.Connection, collection: str, payload: dict) -> dict:
     spec = _spec(collection)
     if not isinstance(payload, dict):
@@ -1170,6 +1197,8 @@ def create_entity(conn: sqlite3.Connection, collection: str, payload: dict) -> d
         coerced = _coerce(value, field_spec)
         if coerced is not None:
             values[field] = coerced
+    if collection == "modules":
+        _check_module_parent(conn, None, values.get("parent_id"))
     stamp = now_text()
     values["created_at"] = stamp
     values["updated_at"] = stamp
@@ -1184,12 +1213,6 @@ def create_entity(conn: sqlite3.Connection, collection: str, payload: dict) -> d
         _set_tags(conn, spec["type"], item_id, tags)
     if collection == "repositories":
         _set_repo_extras(conn, item_id, languages, resources)
-    if collection == "modules" and values.get("parent_id"):
-        parent = conn.execute(
-            "SELECT parent_id FROM cr_modules WHERE id = ?", (values["parent_id"],)
-        ).fetchone()
-        if parent and parent["parent_id"]:
-            raise ApiError(400, "父模块不能再有父模块，仅支持一层父子关系")
     return fetch_entity(conn, collection, item_id)
 
 
@@ -1214,8 +1237,9 @@ def update_entity(conn: sqlite3.Connection, collection: str, item_id: int, paylo
         if field_spec["required"] and (value in (None, "", 0)):
             raise ApiError(400, f"{field}不能为空")
         coerced = _coerce(value, field_spec)
-        if coerced is not None:
-            updates[field] = coerced
+        updates[field] = coerced
+    if collection == "modules" and "parent_id" in updates:
+        _check_module_parent(conn, item_id, updates["parent_id"])
     if updates:
         updates["updated_at"] = now_text()
         sql = ", ".join(f"{key} = ?" for key in updates)
@@ -1230,8 +1254,6 @@ def update_entity(conn: sqlite3.Connection, collection: str, item_id: int, paylo
             conn, item_id, payload.get("languages", current.get("languages", [])),
             payload.get("resources", current.get("resources", [])),
         )
-    if collection == "modules" and payload.get("parent_id") == item_id:
-        raise ApiError(400, "模块不能关联自己")
     return fetch_entity(conn, collection, item_id)
 
 

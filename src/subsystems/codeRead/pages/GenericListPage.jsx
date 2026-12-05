@@ -57,7 +57,7 @@ export default function GenericListPage({ collection, initialTags = [], initialT
       const titleKey = source === 'repositories' || source === 'nodes' || source === 'modules' ? 'name' : 'title'
       return [key, (data.items || []).map((item) => {
         const name = item[titleKey] || '未命名'
-        return { value: item.id, label: `${name} #${item.id}`, name }
+        return { value: item.id, label: `${name} #${item.id}`, name, parent_id: item.parent_id }
       })]
     })).then((entries) => {
       if (active) setFilterOptions(Object.fromEntries(entries))
@@ -109,9 +109,22 @@ export default function GenericListPage({ collection, initialTags = [], initialT
       render: (value, record) => {
         if (column.composite === 'module') {
           const repo = sourceName('repositories', record.repository_id)
-          const parent = sourceName('modules', record.parent_id)
           const repoText = repo ? `(${repo})` : record.repository_id ? `(#${record.repository_id})` : '(无)'
-          const text = `${repoText}${parent ? `...${parent}` : ''}::${record.name || '未命名'}`
+          const moduleMap = new Map(
+            (filterOptions['s:modules'] || []).map((item) => [item.value, item]),
+          )
+          const ancestors = []
+          const seen = new Set()
+          let current = record.parent_id
+          while (current && !seen.has(current)) {
+            seen.add(current)
+            const module = moduleMap.get(current)
+            if (!module) break
+            ancestors.unshift(module.name)
+            current = module.parent_id
+          }
+          const chain = ancestors.length ? `...${ancestors.join('::')}` : ''
+          const text = `${repoText}${chain}::${record.name || '未命名'}`
           return (
             <Button type='link' size='small' className='code-read-title-button'
               onClick={() => setViewId(record.id)}>

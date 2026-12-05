@@ -131,6 +131,29 @@ class CodeReadStoreTestCase(unittest.TestCase):
         self.assertEqual(repo["tags"], [])
         self.assertEqual(repo["languages"], [])
 
+    def test_module_parent_can_be_cleared_and_nested_without_cycles(self):
+        repo = self.create_repo("ModuleRepo")
+        create = lambda name, parent=None: store.create_entity(self.conn, "modules", {
+            "repository_id": repo["id"], "name": name, "parent_id": parent,
+        })
+        root = create("Qt")["id"]
+        child = create("QtCore", root)["id"]
+        grandchild = create("QWidget", child)["id"]
+        self.assertEqual(
+            store.fetch_entity(self.conn, "modules", grandchild)["parent_id"], child
+        )
+        with self.assertRaises(ApiError) as caught:
+            store.update_entity(self.conn, "modules", child, {"parent_id": grandchild})
+        self.assertEqual(caught.exception.status, 400)
+        cleared = store.update_entity(self.conn, "modules", grandchild, {"parent_id": None})
+        self.assertIsNone(cleared["parent_id"])
+        body, status = api.dispatch(
+            self.conn, "PUT", f"/api/code-read/modules/{child}", None,
+            {"parent_id": None},
+        )
+        self.assertEqual(status, 200)
+        self.assertIsNone(body["parent_id"])
+
     def test_title_and_content_search_are_separate(self):
         repo = self.create_repo(
             "Alpha", description_md="包含特殊标记 ZZZMARK", evaluation_md=" eval ZZZMARK"

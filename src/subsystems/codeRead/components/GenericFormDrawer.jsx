@@ -165,10 +165,8 @@ export default function GenericFormDrawer({ collection, open, itemId, onClose, o
           value = value ? JSON.parse(value) : []
         } else if (field.type === 'number') {
           value = value === '' || value === null ? undefined : Number(value)
-        } else if (field.type === 'source') {
-          value = value === '' ? undefined : Number(value)
-        } else if (field.type === 'vocab') {
-          value = value === '' ? undefined : Number(value)
+        } else if (field.type === 'source' || field.type === 'vocab') {
+          value = value === '' || value === null || value === undefined ? null : Number(value)
         } else if (field.type === 'tags' || field.type === 'vocabMulti') {
           value = Array.isArray(value) ? value : []
         }
