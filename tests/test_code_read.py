@@ -124,6 +124,18 @@ class CodeReadStoreTestCase(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertEqual(body["total"], 1)
 
+    def test_markdown_content_limit_is_100000(self):
+        note = store.create_entity(self.conn, "notes", {
+            "title": "长笔记", "content_md": "x" * 20001,
+        })
+        self.assertEqual(
+            len(store.fetch_entity(self.conn, "notes", note["id"])["content_md"]), 20001
+        )
+        with self.assertRaises(ApiError):
+            store.create_entity(self.conn, "notes", {
+                "title": "超长笔记", "content_md": "x" * 100001,
+            })
+
     def test_empty_array_like_fields_are_tolerated(self):
         repo = store.create_entity(self.conn, "repositories", {
             "name": "NoTags", "tags": "", "languages": "",

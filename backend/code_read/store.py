@@ -406,11 +406,11 @@ SCHEMA_SQL = "\n".join(
 )
 
 
-def F(kind="text", required=False, maximum=20000, default=""):
+def F(kind="text", required=False, maximum=100000, default=""):
     return {"kind": kind, "required": required, "maximum": maximum, "default": default}
 
 
-T = lambda maximum=20000: F("text", False, maximum, "")
+T = lambda maximum=100000: F("text", False, maximum, "")
 RT = lambda maximum=255: F("text", True, maximum, "")
 I = lambda: F("int", False, 0, None)
 N = lambda: F("number", False, 0, None)
@@ -1349,7 +1349,7 @@ def add_session_node(conn: sqlite3.Connection, session_id: int, payload: dict) -
     conn.execute(
         "INSERT OR REPLACE INTO cr_session_nodes (session_id, node_id, role, note_md) VALUES (?, ?, ?, ?)",
         (session_id, node_id, optional_text(payload.get("role"), "角色", 80) or "主干",
-         optional_text(payload.get("note_md"), "备注", 20000)),
+         optional_text(payload.get("note_md"), "备注", 100000)),
     )
     return {"session_id": session_id, "node_id": node_id}
 
