@@ -338,31 +338,6 @@ export default function RecordChainFormDrawer({
             </div>
 
             <div className="form-section-label">
-              <span>链路内容</span>
-              <span className="form-section-hint">字段由记录链类型定义，支持 Markdown</span>
-            </div>
-            <div className="form-card field-form-card">
-              {(selectedType?.fields || []).map((field, index) => (
-                <Form.Item
-                  key={field.id}
-                  name={`field_${field.id}`}
-                  className="field-form-item"
-                  label={
-                    <span className="field-form-label">
-                      <span className="field-index">{String(index + 1).padStart(2, '0')}</span>
-                      {field.field_name}
-                    </span>
-                  }
-                >
-                  <MarkdownEditor />
-                </Form.Item>
-              ))}
-              {!selectedType?.fields?.length ? (
-                <div className="muted-text">该类型尚未定义字段。</div>
-              ) : null}
-            </div>
-
-            <div className="form-section-label">
               <span>包含记录</span>
               <span className="form-section-hint">
                 可关联不同记录类型的记录 · 当前 {records.length} 条
@@ -402,6 +377,31 @@ export default function RecordChainFormDrawer({
                   新建记录
                 </Button>
               </Space>
+            </div>
+
+            <div className="form-section-label">
+              <span>链路内容</span>
+              <span className="form-section-hint">字段由记录链类型定义，支持 Markdown</span>
+            </div>
+            <div className="form-card field-form-card">
+              {(selectedType?.fields || []).map((field, index) => (
+                <Form.Item
+                  key={field.id}
+                  name={`field_${field.id}`}
+                  className="field-form-item"
+                  label={
+                    <span className="field-form-label">
+                      <span className="field-index">{String(index + 1).padStart(2, '0')}</span>
+                      {field.field_name}
+                    </span>
+                  }
+                >
+                  <MarkdownEditor />
+                </Form.Item>
+              ))}
+              {!selectedType?.fields?.length ? (
+                <div className="muted-text">该类型尚未定义字段。</div>
+              ) : null}
             </div>
           </Form>
         )}

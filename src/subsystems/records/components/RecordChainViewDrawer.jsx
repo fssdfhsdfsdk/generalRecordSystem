@@ -143,30 +143,6 @@ export default function RecordChainViewDrawer({
               </div>
             </div>
 
-            <div className="record-field-list">
-              {(chain.fields || []).map((field, index) => (
-                <section className="record-field" key={field.field_id}>
-                  <div className="record-field-head">
-                    <div className="record-field-name">
-                      <span className="field-index">{String(index + 1).padStart(2, '0')}</span>
-                      {field.name}
-                    </div>
-                    <Tooltip title={field.value?.trim() ? '复制字段内容' : '字段为空'}>
-                      <Button
-                        type="text"
-                        size="small"
-                        className="record-field-copy"
-                        icon={<CopyOutlined />}
-                        disabled={!String(field.value || '').trim()}
-                        onClick={() => handleCopyField(field)}
-                      />
-                    </Tooltip>
-                  </div>
-                  <Markdown value={field.value} />
-                </section>
-              ))}
-            </div>
-
             <section className="record-chain-section">
               <div className="record-chain-section-head">
                 <h3><FileTextOutlined /> 包含记录</h3>
@@ -194,6 +170,30 @@ export default function RecordChainViewDrawer({
                 <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="还没有关联记录" />
               )}
             </section>
+
+            <div className="record-field-list">
+              {(chain.fields || []).map((field, index) => (
+                <section className="record-field" key={field.field_id}>
+                  <div className="record-field-head">
+                    <div className="record-field-name">
+                      <span className="field-index">{String(index + 1).padStart(2, '0')}</span>
+                      {field.name}
+                    </div>
+                    <Tooltip title={field.value?.trim() ? '复制字段内容' : '字段为空'}>
+                      <Button
+                        type="text"
+                        size="small"
+                        className="record-field-copy"
+                        icon={<CopyOutlined />}
+                        disabled={!String(field.value || '').trim()}
+                        onClick={() => handleCopyField(field)}
+                      />
+                    </Tooltip>
+                  </div>
+                  <Markdown value={field.value} />
+                </section>
+              ))}
+            </div>
           </div>
         ) : (
           <EmptyState
