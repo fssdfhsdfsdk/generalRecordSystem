@@ -38,7 +38,7 @@ export function docTypeFromSegments(segments, docTypes = []) {
   return docTypes.find((item) => String(item.id) === segments[2]) || null
 }
 
-export function pageTitle(segments, types = [], docTypes = []) {
+export function pageTitle(segments, types = [], docTypes = [], chainTypes = []) {
   if (!segments.length) return '主页面'
   if (segments[0] === 'records') return '记录总览'
   if (segments[0] === 'type') {
@@ -50,7 +50,13 @@ export function pageTitle(segments, types = [], docTypes = []) {
   }
   if (segments[0] === 'tag-search') return '标签模糊搜索'
   if (segments[0] === 'manage') return '类型管理'
-  if (segments[0] === 'record-chains') return '记录链'
+  if (segments[0] === 'record-chains') {
+    if (segments[1] === 'type' && segments[2]) {
+      const type = chainTypes.find((item) => String(item.id) === segments[2])
+      return type?.name || '记录链'
+    }
+    return '记录链'
+  }
   if (segments[0] === 'record-chain-types') return '记录链类型管理'
   if (segments[0] === 'plans') {
     if (segments[1] === 'tag-search') return '计划标签模糊搜索'
@@ -137,17 +143,21 @@ export function pageTitle(segments, types = [], docTypes = []) {
   return '未找到'
 }
 
-export function breadcrumb(segments, types = [], docTypes = []) {
+export function breadcrumb(segments, types = [], docTypes = [], chainTypes = []) {
   const subsystem = subsystemOf(segments)
   if (subsystem === 'home') return ['拾录', '主页面']
   if (subsystem === 'records') {
     if (segments[0] === 'records') return ['拾录', '通用记录', '记录总览']
-    if (segments[0] === 'type') return ['拾录', '通用记录', pageTitle(segments, types, docTypes)]
+    if (segments[0] === 'type') {
+      return ['拾录', '通用记录', pageTitle(segments, types, docTypes, chainTypes)]
+    }
     if (segments[0] === 'tags') {
       return ['拾录', '通用记录', segments.length > 1 ? '标签筛选' : '标签库']
     }
     if (segments[0] === 'tag-search') return ['拾录', '通用记录', '标签模糊搜索']
-    if (segments[0] === 'record-chains') return ['拾录', '通用记录', '记录链']
+    if (segments[0] === 'record-chains') {
+      return ['拾录', '通用记录', pageTitle(segments, types, docTypes, chainTypes)]
+    }
     if (segments[0] === 'record-chain-types') return ['拾录', '通用记录', '记录链类型管理']
     return ['拾录', '通用记录', '类型管理']
   }

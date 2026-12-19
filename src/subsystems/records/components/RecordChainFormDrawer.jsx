@@ -28,6 +28,7 @@ import RecordFormDrawer from './RecordFormDrawer'
 export default function RecordChainFormDrawer({
   open,
   chain,
+  initialTypeId = null,
   onClose,
   onSaved,
 }) {
@@ -76,7 +77,11 @@ export default function RecordChainFormDrawer({
       setTypes(chainTypes)
       setRecordTypes(recordTypeData.types || [])
       setDetail(chainDetail)
-      const activeTypeId = chainDetail?.type_id || chain?.type_id || chainTypes[0]?.id || null
+      const preferredType = chainTypes.find(
+        (item) => String(item.id) === String(initialTypeId),
+      )
+      const activeTypeId =
+        chainDetail?.type_id || chain?.type_id || preferredType?.id || chainTypes[0]?.id || null
       setSelectedTypeId(activeTypeId)
       setRecords(chainDetail?.records || [])
       const fields = chainTypes.find((item) => item.id === activeTypeId)?.fields || []
@@ -95,7 +100,7 @@ export default function RecordChainFormDrawer({
       if (alive) message.error(error.message)
     }).finally(() => { if (alive) setLoading(false) })
     return () => { alive = false }
-  }, [open, chain?.id, form, message])
+  }, [open, chain?.id, initialTypeId, form, message])
 
   const reloadDetail = async () => {
     if (!chain?.id) return

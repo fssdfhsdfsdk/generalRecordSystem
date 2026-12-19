@@ -129,6 +129,58 @@ class RecordChainApiTestCase(unittest.TestCase):
             self.request("DELETE", f"/api/record-chain-types/{chain_type['id']}")[0], 200
         )
 
+    def test_tag_library_can_filter_by_record_chain(self):
+        record, record_type = self.make_record("带标签记录", tag="共享标签")
+        status, data = self.request("POST", "/api/records", {
+            "type_id": record_type["id"],
+            "title": "另一条记录",
+            "fields": [
+                {"field_id": field["id"], "value": "x"}
+                for field in record_type["fields"]
+            ],
+            "tags": ["记录标签"],
+        })
+        self.assertEqual(status, 201, data)
+
+        chain_type = self.request("GET", "/api/record-chain-types")[1]["types"][0]
+        for title, tags in (
+            ("链一", ["链标签", "共享标签"]),
+            ("链二", ["链标签"]),
+        ):
+            status, chain = self.request("POST", "/api/record-chains", {
+                "type_id": chain_type["id"],
+                "title": title,
+                "tags": tags,
+                "fields": [],
+            })
+            self.assertEqual(status, 201, chain)
+
+        status, data = self.request("GET", "/api/tags?sort=name&type_id=record_chain")
+        self.assertEqual(status, 200)
+        self.assertEqual(
+            {tag["name"]: tag["count"] for tag in data["tags"]},
+            {"共享标签": 1, "链标签": 2},
+        )
+
+        status, data = self.request(
+            "GET", "/api/tags?sort=name&type_id=record_chain&q=%E9%93%BE"
+        )
+        self.assertEqual(status, 200)
+        self.assertEqual(
+            [(tag["name"], tag["count"]) for tag in data["tags"]],
+            [("链标签", 2)],
+        )
+
+        status, data = self.request(
+            "GET",
+            f"/api/tags?sort=name&type_id={record_type['id']},record_chain",
+        )
+        self.assertEqual(status, 200)
+        self.assertEqual(
+            {tag["name"]: tag["count"] for tag in data["tags"]},
+            {"共享标签": 2, "记录标签": 1, "链标签": 2},
+        )
+
     def test_chain_tags_are_shared_and_cleaned(self):
         record, _ = self.make_record("带标签记录")
         chain_type = self.request("GET", "/api/record-chain-types")[1]["types"][0]

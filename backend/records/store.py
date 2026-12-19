@@ -1078,41 +1078,58 @@ def list_tags(
     sort: str = "count",
     q: str = "",
     type_ids: list[int] | None = None,
+    include_chains: bool = False,
 ) -> list[dict]:
     type_ids = list(dict.fromkeys(type_ids or []))
     where: list[str] = []
-    params: list = []
+    where_params: list = []
     if q:
         where.append("t.name LIKE ? ESCAPE '\\'")
-        params.append(like_pattern(q))
-    clause = (" WHERE " + " AND ".join(where)) if where else ""
+        where_params.append(like_pattern(q))
     order = "t.name COLLATE NOCASE ASC"
     if sort == "count":
         order = "count DESC, t.name COLLATE NOCASE ASC"
     elif sort != "name":
         raise ApiError(400, "sort 参数必须是 name 或 count")
+
+    count_parts: list[str] = []
+    count_params: list = []
+    filter_parts: list[str] = []
+    filter_params: list = []
     if type_ids:
         placeholders = ",".join("?" for _ in type_ids)
-        join = (
-            "LEFT JOIN record_tags rt ON rt.tag_id = t.id "
-            "JOIN records r ON r.id = rt.record_id"
+        record_subquery = (
+            "FROM record_tags rt JOIN records r ON r.id = rt.record_id "
+            f"WHERE rt.tag_id = t.id AND r.type_id IN ({placeholders})"
         )
-        where.append(f"r.type_id IN ({placeholders})")
-        params.extend(type_ids)
-        clause = " WHERE " + " AND ".join(where)
-        rows = conn.execute(
-            f"SELECT t.id, t.name, COUNT(DISTINCT r.id) AS count FROM tags t "
-            f"{join}{clause} GROUP BY t.id ORDER BY {order}",
-            params,
-        ).fetchall()
+        count_parts.append(f"(SELECT COUNT(*) {record_subquery})")
+        count_params.extend(type_ids)
+        filter_parts.append(f"EXISTS (SELECT 1 {record_subquery})")
+        filter_params.extend(type_ids)
+    if include_chains:
+        count_parts.append(
+            "(SELECT COUNT(*) FROM record_chain_tags ct WHERE ct.tag_id = t.id)"
+        )
+        filter_parts.append(
+            "EXISTS (SELECT 1 FROM record_chain_tags ct WHERE ct.tag_id = t.id)"
+        )
+
+    if filter_parts:
+        count_expr = " + ".join(count_parts)
+        where.append("(" + " OR ".join(filter_parts) + ")")
+        params = count_params + where_params + filter_params
     else:
-        rows = conn.execute(
-            "SELECT t.id, t.name, "
-            "  (SELECT COUNT(*) FROM record_tags rt WHERE rt.tag_id = t.id) "
-            "  + (SELECT COUNT(*) FROM record_chain_tags ct WHERE ct.tag_id = t.id) AS count "
-            f"FROM tags t{clause} ORDER BY {order}",
-            params,
-        ).fetchall()
+        count_expr = (
+            "(SELECT COUNT(*) FROM record_tags rt WHERE rt.tag_id = t.id) "
+            "+ (SELECT COUNT(*) FROM record_chain_tags ct WHERE ct.tag_id = t.id)"
+        )
+        params = where_params
+    clause = (" WHERE " + " AND ".join(where)) if where else ""
+    rows = conn.execute(
+        f"SELECT t.id, t.name, {count_expr} AS count FROM tags t"
+        f"{clause} ORDER BY {order}",
+        params,
+    ).fetchall()
     return [{"id": r["id"], "name": r["name"], "count": r["count"]} for r in rows]
 
 

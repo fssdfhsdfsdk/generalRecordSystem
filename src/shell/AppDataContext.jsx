@@ -10,6 +10,8 @@ const AppDataContext = createContext({
   docTypes: [],
   docTypesLoading: true,
   reloadDocTypes: () => {},
+  recordChainTypes: [],
+  reloadRecordChainTypes: () => {},
 })
 
 export function useAppData() {
@@ -22,6 +24,7 @@ export function AppDataProvider({ children }) {
   const [typesLoading, setTypesLoading] = useState(true)
   const [docTypes, setDocTypes] = useState([])
   const [docTypesLoading, setDocTypesLoading] = useState(true)
+  const [recordChainTypes, setRecordChainTypes] = useState([])
 
   const reloadTypes = useCallback(async () => {
     try {
@@ -49,10 +52,22 @@ export function AppDataProvider({ children }) {
     }
   }, [message])
 
+  const reloadRecordChainTypes = useCallback(async () => {
+    try {
+      const data = await api.listRecordChainTypes()
+      setRecordChainTypes(data.types || [])
+      return data.types || []
+    } catch (error) {
+      message.error(error.message)
+      return []
+    }
+  }, [message])
+
   useEffect(() => {
     reloadTypes()
     reloadDocTypes()
-  }, [reloadTypes, reloadDocTypes])
+    reloadRecordChainTypes()
+  }, [reloadTypes, reloadDocTypes, reloadRecordChainTypes])
 
   const value = useMemo(
     () => ({
@@ -62,8 +77,19 @@ export function AppDataProvider({ children }) {
       docTypes,
       docTypesLoading,
       reloadDocTypes,
+      recordChainTypes,
+      reloadRecordChainTypes,
     }),
-    [types, typesLoading, reloadTypes, docTypes, docTypesLoading, reloadDocTypes],
+    [
+      types,
+      typesLoading,
+      reloadTypes,
+      docTypes,
+      docTypesLoading,
+      reloadDocTypes,
+      recordChainTypes,
+      reloadRecordChainTypes,
+    ],
   )
 
   return <AppDataContext.Provider value={value}>{children}</AppDataContext.Provider>

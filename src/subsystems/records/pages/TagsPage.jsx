@@ -71,6 +71,16 @@ export default function TagsPage() {
     [tags],
   )
   const orphanCount = useMemo(() => tags.filter((tag) => !tag.count).length, [tags])
+  const typeOptions = useMemo(
+    () => [
+      ...types.map((type) => ({
+        value: type.id,
+        label: type.name,
+      })),
+      { value: 'record_chain', label: '记录链' },
+    ],
+    [types],
+  )
 
   const cleanup = async () => {
     setCleaning(true)
@@ -146,11 +156,8 @@ export default function TagsPage() {
           maxTagCount="responsive"
           value={typeIds}
           onChange={setTypeIds}
-          options={types.map((type) => ({
-            value: type.id,
-            label: type.name,
-          }))}
-          placeholder="全部记录类型"
+          options={typeOptions}
+          placeholder="全部类型（记录 + 记录链）"
           className="tag-type-filter"
         />
         <Segmented

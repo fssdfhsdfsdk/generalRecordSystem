@@ -129,14 +129,15 @@ function parseListParam(value) {
 
 export default function AppShell() {
   const route = useRoute()
-  const { types, typesLoading, docTypes, docTypesLoading } = useAppData()
+  const { types, typesLoading, docTypes, docTypesLoading, recordChainTypes } =
+    useAppData()
   const [mobile, setMobile] = useState(false)
   const [collapsed, setCollapsed] = useState(false)
   const [openKeys, setOpenKeys] = useState([])
 
   const subsystem = subsystemOf(route.segments)
-  const title = pageTitle(route.segments, types, docTypes)
-  const crumbs = breadcrumb(route.segments, types, docTypes)
+  const title = pageTitle(route.segments, types, docTypes, recordChainTypes)
+  const crumbs = breadcrumb(route.segments, types, docTypes, recordChainTypes)
 
   useEffect(() => {
     if (mobile) setCollapsed(true)
@@ -152,7 +153,12 @@ export default function AppShell() {
     if (route.segments[0] === 'tags') return '/tags'
     if (route.segments[0] === 'tag-search') return '/tag-search'
     if (route.segments[0] === 'manage') return '/manage'
-    if (route.segments[0] === 'record-chains') return '/record-chains'
+    if (route.segments[0] === 'record-chains') {
+      if (route.segments[1] === 'type' && route.segments[2]) {
+        return `/record-chains/type/${route.segments[2]}`
+      }
+      return '/record-chains'
+    }
     if (route.segments[0] === 'record-chain-types') return '/record-chain-types'
     if (route.segments[0] === 'records') return '/records'
     if (route.segments[0] === 'plans') {
@@ -227,9 +233,21 @@ export default function AppShell() {
     return ''
   }, [subsystem, route.segments])
 
+  const recordChainsOpenKey = useMemo(() => {
+    if (subsystem !== 'records') return ''
+    return route.segments[0] === 'record-chains' ? 'record-chains-group' : ''
+  }, [subsystem, route.segments])
+
   useEffect(() => {
-    setOpenKeys(codeReadOpenKey ? [codeReadOpenKey] : [])
+    if (codeReadOpenKey) setOpenKeys([codeReadOpenKey])
   }, [codeReadOpenKey])
+
+  useEffect(() => {
+    if (!recordChainsOpenKey) return
+    setOpenKeys((keys) =>
+      keys.includes(recordChainsOpenKey) ? keys : [...keys, recordChainsOpenKey],
+    )
+  }, [recordChainsOpenKey])
 
   const menuItems = useMemo(() => {
     const items = [
@@ -268,7 +286,27 @@ export default function AppShell() {
         })
       }
       recordItems.push(
-        { key: '/record-chains', icon: <LinkOutlined />, label: '记录链' },
+        {
+          key: 'record-chains-group',
+          icon: <LinkOutlined />,
+          label: '记录链',
+          children: [
+            { key: '/record-chains', icon: <LinkOutlined />, label: '全部记录链' },
+            ...recordChainTypes.map((type) => {
+              const visual = typeVisual(type.name)
+              return {
+                key: `/record-chains/type/${type.id}`,
+                icon: <span className={`menu-dot type-tone-${visual.tone}`} />,
+                label: (
+                  <span className="menu-type-label">
+                    <span className="menu-type-name">{type.name}</span>
+                    <span className="menu-type-count">{type.chain_count}</span>
+                  </span>
+                ),
+              }
+            }),
+          ],
+        },
         { key: '/record-chain-types', icon: <SettingOutlined />, label: '记录链类型' },
         { key: '/tags', icon: <TagsOutlined />, label: '标签库' },
         { key: '/tag-search', icon: <TagsOutlined />, label: '标签模糊搜索' },
@@ -588,11 +626,20 @@ export default function AppShell() {
       })
     }
     return items
-  }, [subsystem, types, docTypes])
+  }, [subsystem, types, docTypes, recordChainTypes])
 
   const renderPage = () => {
     if (!route.segments.length) return <MainPage />
-    if (route.segments[0] === 'record-chains') return <RecordChainsPage />
+    if (route.segments[0] === 'record-chains') {
+      const chainTypeId =
+        route.segments[1] === 'type' && route.segments[2] ? route.segments[2] : null
+      return (
+        <RecordChainsPage
+          key={`record-chains:${chainTypeId || 'all'}`}
+          initialTypeId={chainTypeId}
+        />
+      )
+    }
     if (route.segments[0] === 'record-chain-types') return <RecordChainTypesPage />
     if (route.segments[0] === 'records') return <RecordsHomePage />
     if (route.segments[0] === 'type' && route.segments[1]) {

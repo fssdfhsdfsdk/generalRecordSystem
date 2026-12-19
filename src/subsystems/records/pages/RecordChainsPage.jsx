@@ -20,6 +20,7 @@ import {
   SearchOutlined,
 } from '@ant-design/icons'
 import { api } from '../../../api'
+import { useAppData } from '../../../shell/AppDataContext'
 import { navigate } from '../../../router'
 import { formatDate, formatShortDate } from '../../../utils'
 import PageHeader from '../../../components/PageHeader'
@@ -29,8 +30,9 @@ import TitleText from '../../../components/TitleText'
 import RecordChainViewDrawer from '../components/RecordChainViewDrawer'
 import RecordChainFormDrawer from '../components/RecordChainFormDrawer'
 
-export default function RecordChainsPage() {
+export default function RecordChainsPage({ initialTypeId = null }) {
   const { message } = AntApp.useApp()
+  const { reloadRecordChainTypes } = useAppData()
   const [chains, setChains] = useState([])
   const [types, setTypes] = useState([])
   const [tagOptions, setTagOptions] = useState([])
@@ -40,7 +42,10 @@ export default function RecordChainsPage() {
   const [searchQuery, setSearchQuery] = useState('')
   const [tagQInput, setTagQInput] = useState('')
   const [tagQuery, setTagQuery] = useState('')
-  const [typeFilter, setTypeFilter] = useState(null)
+  const [typeFilter, setTypeFilter] = useState(() => {
+    const value = Number(initialTypeId)
+    return Number.isFinite(value) && value > 0 ? value : null
+  })
   const [selectedTags, setSelectedTags] = useState([])
   const [viewId, setViewId] = useState(null)
   const [formOpen, setFormOpen] = useState(false)
@@ -83,6 +88,12 @@ export default function RecordChainsPage() {
 
   const refresh = async () => {
     setReloadToken((value) => value + 1)
+    reloadRecordChainTypes()
+  }
+
+  const openCreateForm = () => {
+    setEditingChain(null)
+    setFormOpen(true)
   }
 
   const clearFilters = () => {
@@ -206,7 +217,7 @@ export default function RecordChainsPage() {
           <Button
             type="primary"
             icon={<PlusOutlined />}
-            onClick={() => { setEditingChain(null); setFormOpen(true) }}
+            onClick={openCreateForm}
           >
             新建记录链
           </Button>
@@ -304,7 +315,7 @@ export default function RecordChainsPage() {
                   <Button
                     type="primary"
                     icon={<PlusOutlined />}
-                    onClick={() => { setEditingChain(null); setFormOpen(true) }}
+                    onClick={openCreateForm}
                   >
                     新建记录链
                   </Button>
@@ -330,6 +341,7 @@ export default function RecordChainsPage() {
       <RecordChainFormDrawer
         open={formOpen}
         chain={editingChain}
+        initialTypeId={typeFilter}
         onClose={() => setFormOpen(false)}
         onSaved={refresh}
       />

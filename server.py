@@ -415,10 +415,21 @@ class Handler(BaseHTTPRequestHandler):
 
         if path == "/api/tags":
             if method == "GET":
-                type_ids = _split_int_list(q.get("type_id"), "type_id")
+                raw_types = [
+                    part.strip()
+                    for part in str(q.get("type_id") or "").split(",")
+                    if part.strip()
+                ]
+                include_chains = "record_chain" in raw_types
+                numeric_types = [part for part in raw_types if part != "record_chain"]
+                type_ids = _split_int_list(",".join(numeric_types), "type_id")
                 with db_session(self.db_path) as conn:
                     tags = records_store.list_tags(
-                        conn, q.get("sort", "count"), q.get("q", ""), type_ids
+                        conn,
+                        q.get("sort", "count"),
+                        q.get("q", ""),
+                        type_ids,
+                        include_chains=include_chains,
                     )
                 self._send_json({"tags": tags, "total": len(tags)})
                 return

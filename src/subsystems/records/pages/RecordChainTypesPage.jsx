@@ -15,6 +15,7 @@ import {
   SettingOutlined,
 } from '@ant-design/icons'
 import { api } from '../../../api'
+import { useAppData } from '../../../shell/AppDataContext'
 import { formatDate } from '../../../utils'
 import PageHeader from '../../../components/PageHeader'
 import EmptyState from '../../../components/EmptyState'
@@ -22,6 +23,7 @@ import RecordChainTypeFormModal from '../components/RecordChainTypeFormModal'
 
 export default function RecordChainTypesPage() {
   const { message, modal } = AntApp.useApp()
+  const { reloadRecordChainTypes } = useAppData()
   const [types, setTypes] = useState([])
   const [loading, setLoading] = useState(true)
   const [modalOpen, setModalOpen] = useState(false)
@@ -32,6 +34,7 @@ export default function RecordChainTypesPage() {
     try {
       const data = await api.listRecordChainTypes()
       setTypes(data.types || [])
+      reloadRecordChainTypes()
     } catch (error) {
       message.error(error.message)
     } finally {
