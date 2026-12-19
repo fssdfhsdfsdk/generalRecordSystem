@@ -1482,6 +1482,36 @@ pagination={{
 
 ---
 
+## BUG-041：打开应用一直转圈，页面无法渲染
+
+**描述：**  
+用 `data/` 目录的数据启动服务后，访问页面长时间转圈，页面内容始终不出现；后端 API 本身响应正常。
+
+**背景与上下文：**  
+本次新增了「记录链」功能，在记录详情抽屉中展示所属记录链，并在记录链详情抽屉中展示关联记录，两个抽屉组件互相嵌套引用。使用 `data/` 副本启动服务复现时，浏览器只请求了 `index.html`、CSS 和 JS，未发出任何 `/api/*` 请求，说明阻塞发生在页面首次渲染之前。
+
+**分析过程：**
+
+1. 将 `data/` 复制到临时目录启动服务，逐个请求 `/api/health`、`/api/groups`、`/api/overview`、`/api/stats`、`/api/types`、`/api/records`、`/api/record-chains`、`/api/code-read/*`，全部返回 200，排除后端与数据库锁问题；
+2. 使用无头 Chrome 打开首页，页面在 `page.title()` / DOM 查询阶段超时，确认浏览器主线程被阻塞；
+3. 通过 CDP 执行 `Debugger.pause` 获取调用栈，停在 React `useMemo` 与 Ant Design `Drawer` 渲染路径；
+4. 检查组件引用关系发现：`RecordViewDrawer` 无条件渲染 `RecordChainViewDrawer`，而 `RecordChainViewDrawer` 又无条件渲染 `RecordViewDrawer`；
+5. 两个抽屉即使 `open=false` 也会继续渲染子组件，形成无限组件递归，导致 React 持续渲染、主线程无法让出。
+
+**根因：**  
+两个有关联关系的抽屉组件在彼此内部无条件嵌套渲染，未根据打开状态做条件挂载，形成无限递归。
+
+**解决方法：**
+
+- `RecordViewDrawer`：仅当 `chainViewId` 存在时渲染 `RecordChainViewDrawer`；
+- `RecordChainViewDrawer`：仅当 `recordViewId` 存在时渲染 `RecordViewDrawer`；
+- `RecordChainsDrawer`：仅在 `viewChainId` 存在时渲染 `RecordChainViewDrawer`；
+- 重新执行 `npm run build`，浏览器回归 `#/`、`#/records`、`#/record-chains`、`#/record-chain-types`、`#/code-read` 五个路由，均正常渲染，console error 为 0。
+
+**时间：** 2026-12-19 19:10–19:30 +08:00
+
+---
+
 ## 附：验证方式
 
 | 缺陷 | 验证 |
@@ -1526,5 +1556,6 @@ pagination={{
 | BUG-038 | `test_ui_hyphenated_routes` 扩展断言通过：错误目标返回 400「知识不存在」，正确目标返回 201 且 `target_kind=knowledge`、列表目标标题匹配；8 项子系统测试全绿；Node 验证节点列表映射为 `source=questions / target=knowledge`；`npm run build` 生产构建成功 |
 | BUG-039 | 新增 `QkPagedTitleList` 与 `RelationDetailDrawer`，详情页四个区域默认 5 条/页并可切换；编辑页答案/参考答案全部抽屉化；`GET /api/qk/relations/{graph}/{id}` 测试通过；`npm run build` 生产构建成功 |
 | BUG-040 | `test_unchanged_answers_keep_updated_at` 通过：旧答案、旧思维链、旧参考答案时间保持不变，新增记录时间正常；92 项后端测试全绿 |
+| BUG-041 | 无头 Chrome 验证 5 个路由均正常渲染、console error 为 0；CDP 确认无限递归已消除；`npm run build` 生产构建成功 |
 
 上述缺陷修复后，最终回归结果：**70 个后端测试通过（记录 19 + 计划 19 + 文档 16 + 仓库 4 + 工具 4 + 配置 8），数学公式 Node 渲染断言与浏览器验证通过，应用 console error 为 0，生产构建成功；v1.2 计划/记录浏览器断言保持通过**。

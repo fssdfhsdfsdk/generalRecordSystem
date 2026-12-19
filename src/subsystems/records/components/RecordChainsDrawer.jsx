@@ -53,15 +53,17 @@ export default function RecordChainsDrawer({ open, recordId, recordTitle, onClos
           ) : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="该记录尚未加入任何记录链" />
         )}
       </Drawer>
-      <RecordChainViewDrawer
-        open={Boolean(viewChainId)}
-        chainId={viewChainId}
-        onClose={() => setViewChainId(null)}
-        onDeleted={() => {
-          setViewChainId(null)
-          onChanged?.()
-        }}
-      />
+      {viewChainId ? (
+        <RecordChainViewDrawer
+          open
+          chainId={viewChainId}
+          onClose={() => setViewChainId(null)}
+          onDeleted={() => {
+            setViewChainId(null)
+            onChanged?.()
+          }}
+        />
+      ) : null}
     </>
   )
 }

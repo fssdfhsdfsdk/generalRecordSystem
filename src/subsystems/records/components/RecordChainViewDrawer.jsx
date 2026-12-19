@@ -208,12 +208,14 @@ export default function RecordChainViewDrawer({
         )}
       </Drawer>
 
-      <RecordViewDrawer
-        open={Boolean(recordViewId)}
-        recordId={recordViewId}
-        onClose={() => setRecordViewId(null)}
-        onDeleted={() => setReloadToken((t) => t + 1)}
-      />
+      {recordViewId ? (
+        <RecordViewDrawer
+          open
+          recordId={recordViewId}
+          onClose={() => setRecordViewId(null)}
+          onDeleted={() => setReloadToken((t) => t + 1)}
+        />
+      ) : null}
     </>
   )
 }
