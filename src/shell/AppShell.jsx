@@ -37,6 +37,8 @@ import MainPage from './MainPage'
 import DbGroupSwitcher from './DbGroupSwitcher'
 import RecordsHomePage from '../subsystems/records/pages/HomePage'
 import RecordsPage from '../subsystems/records/pages/RecordsPage'
+import RecordChainsPage from '../subsystems/records/pages/RecordChainsPage'
+import RecordChainTypesPage from '../subsystems/records/pages/RecordChainTypesPage'
 import TagsPage from '../subsystems/records/pages/TagsPage'
 import TagFilterPage from '../subsystems/records/pages/TagFilterPage'
 import TypesPage from '../subsystems/records/pages/TypesPage'
@@ -150,6 +152,8 @@ export default function AppShell() {
     if (route.segments[0] === 'tags') return '/tags'
     if (route.segments[0] === 'tag-search') return '/tag-search'
     if (route.segments[0] === 'manage') return '/manage'
+    if (route.segments[0] === 'record-chains') return '/record-chains'
+    if (route.segments[0] === 'record-chain-types') return '/record-chain-types'
     if (route.segments[0] === 'records') return '/records'
     if (route.segments[0] === 'plans') {
       if (route.segments[1] === 'tag-search') return '/plans/tag-search'
@@ -264,6 +268,8 @@ export default function AppShell() {
         })
       }
       recordItems.push(
+        { key: '/record-chains', icon: <LinkOutlined />, label: '记录链' },
+        { key: '/record-chain-types', icon: <SettingOutlined />, label: '记录链类型' },
         { key: '/tags', icon: <TagsOutlined />, label: '标签库' },
         { key: '/tag-search', icon: <TagsOutlined />, label: '标签模糊搜索' },
         { key: '/manage', icon: <SettingOutlined />, label: '类型管理' },
@@ -586,6 +592,8 @@ export default function AppShell() {
 
   const renderPage = () => {
     if (!route.segments.length) return <MainPage />
+    if (route.segments[0] === 'record-chains') return <RecordChainsPage />
+    if (route.segments[0] === 'record-chain-types') return <RecordChainTypesPage />
     if (route.segments[0] === 'records') return <RecordsHomePage />
     if (route.segments[0] === 'type' && route.segments[1]) {
       return <RecordsPage key={route.segments[1]} typeId={route.segments[1]} />

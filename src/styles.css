@@ -8545,3 +8545,143 @@ button.tag-pill {
     grid-template-columns: 1fr;
   }
 }
+
+/* ------------------------------------------------------------------ */
+/* Record chains                                                       */
+/* ------------------------------------------------------------------ */
+
+.record-title-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.record-chain-count-link {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--primary);
+  font-size: 12px;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.record-chain-count-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: #eef2ff;
+  color: #4338ca;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.record-chain-section {
+  margin-top: 24px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line-soft, #e5e7eb);
+}
+
+.record-chain-section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.record-chain-section-head h3 {
+  margin: 0;
+  font-size: 16px;
+}
+
+.record-chain-record-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.record-chain-record-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 14px;
+  border: 1px solid var(--line-soft, #e5e7eb);
+  border-radius: 10px;
+  background: #fff;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.record-chain-record-item:hover {
+  border-color: #c7d2fe;
+  box-shadow: 0 4px 12px rgba(67, 56, 202, 0.08);
+}
+
+.record-chain-record-title {
+  min-width: 0;
+  font-weight: 600;
+  color: var(--ink, #111827);
+}
+
+.record-chain-record-meta {
+  flex: none;
+  font-size: 12px;
+  color: var(--muted, #6b7280);
+}
+
+.record-view-chains {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+  font-size: 13px;
+}
+
+.record-view-chains-label {
+  color: var(--muted, #6b7280);
+}
+
+.record-chain-inline-link {
+  padding: 1px 8px;
+  border: 0;
+  border-radius: 999px;
+  background: #eef2ff;
+  color: #4338ca;
+  cursor: pointer;
+}
+
+.record-chain-edit-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.record-chain-edit-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 12px;
+  border: 1px solid var(--line-soft, #e5e7eb);
+  border-radius: 8px;
+}
+
+.record-chain-edit-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.chain-empty-records,
+.chain-drawer-subject {
+  margin-bottom: 10px;
+}

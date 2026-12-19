@@ -31,6 +31,7 @@ import TagPill from '../../../components/TagPill'
 import TitleText from '../../../components/TitleText'
 import RecordViewDrawer from '../components/RecordViewDrawer'
 import RecordFormDrawer from '../components/RecordFormDrawer'
+import RecordChainsDrawer from '../components/RecordChainsDrawer'
 import TypeIcon from '../components/TypeIcon'
 
 export default function RecordsPage({ typeId }) {
@@ -55,6 +56,7 @@ export default function RecordsPage({ typeId }) {
   const [viewId, setViewId] = useState(null)
   const [formOpen, setFormOpen] = useState(false)
   const [editingRecord, setEditingRecord] = useState(null)
+  const [chainRecord, setChainRecord] = useState(null)
 
   const loadRecords = useCallback(async () => {
     setLoading(true)
@@ -149,14 +151,25 @@ export default function RecordsPage({ typeId }) {
       dataIndex: 'title',
       key: 'title',
       render: (_, record) => (
-        <button
-          type="button"
-          className="table-title-button"
-          aria-label={`查看记录：${record.title}`}
-          onClick={() => setViewId(record.id)}
-        >
-          <TitleText text={record.title} maxChars={48} />
-        </button>
+        <div className="record-title-cell">
+          <button
+            type="button"
+            className="table-title-button"
+            aria-label={`查看记录：${record.title}`}
+            onClick={() => setViewId(record.id)}
+          >
+            <TitleText text={record.title} maxChars={48} />
+          </button>
+          {record.chain_count > 0 ? (
+            <button
+              type="button"
+              className="record-chain-count-link"
+              onClick={() => setChainRecord(record)}
+            >
+              记录链数量：{record.chain_count} 个
+            </button>
+          ) : null}
+        </div>
       ),
     },
     {
@@ -442,6 +455,14 @@ export default function RecordsPage({ typeId }) {
           setEditingRecord(null)
         }}
         onSaved={() => refreshAll()}
+      />
+
+      <RecordChainsDrawer
+        open={Boolean(chainRecord)}
+        recordId={chainRecord?.id}
+        recordTitle={chainRecord?.title}
+        onClose={() => setChainRecord(null)}
+        onChanged={() => refreshAll()}
       />
     </div>
   )

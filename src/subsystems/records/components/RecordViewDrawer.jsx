@@ -25,6 +25,7 @@ import TagPill from '../../../components/TagPill'
 import TitleText from '../../../components/TitleText'
 import TypeIcon from './TypeIcon'
 import EmptyState from '../../../components/EmptyState'
+import RecordChainViewDrawer from './RecordChainViewDrawer'
 
 export default function RecordViewDrawer({
   open,
@@ -37,6 +38,7 @@ export default function RecordViewDrawer({
   const [record, setRecord] = useState(null)
   const [loading, setLoading] = useState(false)
   const [reloadToken, setReloadToken] = useState(0)
+  const [chainViewId, setChainViewId] = useState(null)
 
   useEffect(() => {
     if (!open || !recordId) return undefined
@@ -95,10 +97,11 @@ export default function RecordViewDrawer({
   }
 
   return (
-    <Drawer
-      open={open}
-      onClose={onClose}
-      width={780}
+    <>
+      <Drawer
+        open={open}
+        onClose={onClose}
+        width={780}
       className="record-view-drawer"
       title={
         <div className="drawer-heading">
@@ -189,6 +192,21 @@ export default function RecordViewDrawer({
                 <span className="muted-text">未添加标签</span>
               )}
             </div>
+            {record.chains?.length ? (
+              <div className="record-view-chains">
+                <span className="record-view-chains-label">所属记录链：</span>
+                {record.chains.map((chain) => (
+                  <button
+                    key={chain.id}
+                    type="button"
+                    className="record-chain-inline-link"
+                    onClick={() => setChainViewId(chain.id)}
+                  >
+                    {chain.title}
+                  </button>
+                ))}
+              </div>
+            ) : null}
           </div>
 
           <div className="record-field-list">
@@ -235,6 +253,13 @@ export default function RecordViewDrawer({
           }
         />
       )}
-    </Drawer>
+      </Drawer>
+      <RecordChainViewDrawer
+        open={Boolean(chainViewId)}
+        chainId={chainViewId}
+        onClose={() => setChainViewId(null)}
+        onDeleted={() => setReloadToken((token) => token + 1)}
+      />
+    </>
   )
 }

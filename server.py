@@ -330,6 +330,89 @@ class Handler(BaseHTTPRequestHandler):
                 self._send_json({"deleted": True, "id": record_id})
                 return
 
+        # -- record chains --------------------------------------------------
+        if path == "/api/record-chain-types":
+            if method == "GET":
+                with db_session(self.db_path) as conn:
+                    self._send_json({"types": records_store.list_chain_types(conn)})
+                return
+            if method == "POST":
+                payload = self._read_json()
+                with db_session(self.db_path) as conn:
+                    result = records_store.create_chain_type(conn, payload)
+                self._send_json(result, 201)
+                return
+
+        match = re.fullmatch(r"/api/record-chain-types/(\d+)", path)
+        if match:
+            type_id = int(match.group(1))
+            if method == "GET":
+                with db_session(self.db_path) as conn:
+                    self._send_json(records_store.fetch_chain_type(conn, type_id))
+                return
+            if method == "PUT":
+                payload = self._read_json()
+                with db_session(self.db_path) as conn:
+                    result = records_store.update_chain_type(conn, type_id, payload)
+                self._send_json(result)
+                return
+            if method == "DELETE":
+                with db_session(self.db_path) as conn:
+                    records_store.delete_chain_type(conn, type_id)
+                self._send_json({"deleted": True, "id": type_id})
+                return
+
+        if path == "/api/record-chains":
+            if method == "GET":
+                with db_session(self.db_path) as conn:
+                    chains = records_store.list_record_chains(conn, q)
+                self._send_json({"record_chains": chains, "total": len(chains)})
+                return
+            if method == "POST":
+                payload = self._read_json()
+                with db_session(self.db_path) as conn:
+                    result = records_store.create_record_chain(conn, payload)
+                self._send_json(result, 201)
+                return
+
+        match = re.fullmatch(r"/api/record-chains/(\d+)", path)
+        if match:
+            chain_id = int(match.group(1))
+            if method == "GET":
+                with db_session(self.db_path) as conn:
+                    self._send_json(records_store.fetch_record_chain(conn, chain_id))
+                return
+            if method == "PUT":
+                payload = self._read_json()
+                with db_session(self.db_path) as conn:
+                    result = records_store.update_record_chain(conn, chain_id, payload)
+                self._send_json(result)
+                return
+            if method == "DELETE":
+                with db_session(self.db_path) as conn:
+                    records_store.delete_record_chain(conn, chain_id)
+                self._send_json({"deleted": True, "id": chain_id})
+                return
+
+        match = re.fullmatch(r"/api/record-chains/(\d+)/records", path)
+        if match and method == "POST":
+            payload = self._read_json()
+            with db_session(self.db_path) as conn:
+                result = records_store.add_chain_records(
+                    conn, int(match.group(1)), payload
+                )
+            self._send_json(result)
+            return
+
+        match = re.fullmatch(r"/api/record-chains/(\d+)/records/(\d+)", path)
+        if match and method == "DELETE":
+            with db_session(self.db_path) as conn:
+                result = records_store.remove_chain_record(
+                    conn, int(match.group(1)), int(match.group(2))
+                )
+            self._send_json(result)
+            return
+
         if path == "/api/tags":
             if method == "GET":
                 type_ids = _split_int_list(q.get("type_id"), "type_id")

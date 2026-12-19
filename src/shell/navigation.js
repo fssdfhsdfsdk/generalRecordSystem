@@ -6,6 +6,8 @@ export const RECORDS_PREFIXES = new Set([
   'tags',
   'tag-search',
   'manage',
+  'record-chains',
+  'record-chain-types',
 ])
 export const PLANS_PREFIXES = new Set(['plans'])
 export const DOCS_PREFIXES = new Set(['docs'])
@@ -48,6 +50,8 @@ export function pageTitle(segments, types = [], docTypes = []) {
   }
   if (segments[0] === 'tag-search') return '标签模糊搜索'
   if (segments[0] === 'manage') return '类型管理'
+  if (segments[0] === 'record-chains') return '记录链'
+  if (segments[0] === 'record-chain-types') return '记录链类型管理'
   if (segments[0] === 'plans') {
     if (segments[1] === 'tag-search') return '计划标签模糊搜索'
     if (segments[1] === 'tags') {
@@ -143,6 +147,8 @@ export function breadcrumb(segments, types = [], docTypes = []) {
       return ['拾录', '通用记录', segments.length > 1 ? '标签筛选' : '标签库']
     }
     if (segments[0] === 'tag-search') return ['拾录', '通用记录', '标签模糊搜索']
+    if (segments[0] === 'record-chains') return ['拾录', '通用记录', '记录链']
+    if (segments[0] === 'record-chain-types') return ['拾录', '通用记录', '记录链类型管理']
     return ['拾录', '通用记录', '类型管理']
   }
   if (subsystem === 'plans') {

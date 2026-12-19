@@ -132,6 +132,12 @@ class ApiTestCase(unittest.TestCase):
                 "record_field_values",
                 "tags",
                 "record_tags",
+                "record_chain_types",
+                "record_chain_type_fields",
+                "record_chains",
+                "record_chain_field_values",
+                "record_chain_links",
+                "record_chain_tags",
             },
         )
 

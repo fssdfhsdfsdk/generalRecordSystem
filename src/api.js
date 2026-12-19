@@ -80,6 +80,40 @@ export const api = {
     request(`/api/records/${id}`, { method: 'PUT', body: payload }),
   deleteRecord: (id) => request(`/api/records/${id}`, { method: 'DELETE' }),
 
+  listRecordChains: ({ typeId, q, tags, tagQ, recordId } = {}) => {
+    const params = new URLSearchParams()
+    if (typeId) params.set('type_id', typeId)
+    if (q) params.set('q', q)
+    if (tags?.length) params.set('tags', tags.join(','))
+    if (tagQ) params.set('tag_q', tagQ)
+    if (recordId) params.set('record_id', recordId)
+    const suffix = params.toString() ? `?${params.toString()}` : ''
+    return request(`/api/record-chains${suffix}`)
+  },
+  getRecordChain: (id) => request(`/api/record-chains/${id}`),
+  createRecordChain: (payload) =>
+    request('/api/record-chains', { method: 'POST', body: payload }),
+  updateRecordChain: (id, payload) =>
+    request(`/api/record-chains/${id}`, { method: 'PUT', body: payload }),
+  deleteRecordChain: (id) =>
+    request(`/api/record-chains/${id}`, { method: 'DELETE' }),
+  addRecordChainRecords: (id, recordIds) =>
+    request(`/api/record-chains/${id}/records`, {
+      method: 'POST',
+      body: { record_ids: recordIds },
+    }),
+  removeRecordChainRecord: (id, recordId) =>
+    request(`/api/record-chains/${id}/records/${recordId}`, { method: 'DELETE' }),
+
+  listRecordChainTypes: () => request('/api/record-chain-types'),
+  getRecordChainType: (id) => request(`/api/record-chain-types/${id}`),
+  createRecordChainType: (payload) =>
+    request('/api/record-chain-types', { method: 'POST', body: payload }),
+  updateRecordChainType: (id, payload) =>
+    request(`/api/record-chain-types/${id}`, { method: 'PUT', body: payload }),
+  deleteRecordChainType: (id) =>
+    request(`/api/record-chain-types/${id}`, { method: 'DELETE' }),
+
   listTags: ({ sort = 'count', q = '', typeId } = {}) => {
     const params = new URLSearchParams({ sort })
     if (q) params.set('q', q)
