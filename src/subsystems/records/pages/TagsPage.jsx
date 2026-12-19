@@ -153,11 +153,13 @@ export default function TagsPage() {
         <Select
           mode="multiple"
           allowClear
+          showSearch
+          optionFilterProp="label"
           maxTagCount="responsive"
           value={typeIds}
           onChange={setTypeIds}
           options={typeOptions}
-          placeholder="全部类型（记录 + 记录链）"
+          placeholder="全部类型（含记录链）"
           className="tag-type-filter"
         />
         <Segmented
