@@ -102,7 +102,7 @@ export default function TagsPage() {
       <PageHeader
         eyebrow="TAG LIBRARY"
         title="标签库"
-        description="标签在所有记录类型之间共享。点击任意标签，查看跨类型的所有关联记录。"
+        description="标签在所有记录类型与记录链之间共享。点击任意标签，查看跨类型的所有关联记录与记录链。"
         extra={
           <Popconfirm
             title={`清理 ${orphanCount} 个孤立标签？`}
@@ -196,7 +196,7 @@ export default function TagsPage() {
                 {tag.name}
               </div>
               <div className="tag-card-foot">
-                <span>{tag.count ? `${tag.count} 条记录` : '暂未被使用'}</span>
+                <span>{tag.count ? `${tag.count} 条关联` : '暂未被使用'}</span>
                 <ArrowRightOutlined />
               </div>
             </button>

@@ -29,6 +29,7 @@ import TagPill from '../../../components/TagPill'
 import TitleText from '../../../components/TitleText'
 import EmptyState from '../../../components/EmptyState'
 import RecordViewDrawer from '../components/RecordViewDrawer'
+import RecordChainViewDrawer from '../components/RecordChainViewDrawer'
 
 export default function TagFilterPage({ query, fuzzy = false }) {
   const { message } = AntApp.useApp()
@@ -36,27 +37,49 @@ export default function TagFilterPage({ query, fuzzy = false }) {
   const tagKey = tags.join('\u0000')
   const pageBase = fuzzy ? '/tag-search' : '/tags'
   const [input, setInput] = useState(query)
-  const [records, setRecords] = useState([])
+  const [results, setResults] = useState([])
   const [loading, setLoading] = useState(true)
   const [pageSize, setPageSize] = useState(10)
   const [allTags, setAllTags] = useState([])
-  const [viewId, setViewId] = useState(null)
+  const [viewTarget, setViewTarget] = useState(null)
 
   useEffect(() => {
     setInput(query)
   }, [query])
 
-  const loadRecords = async () => {
+  const loadSuggestions = async () => {
+    try {
+      const data = await api.listTags({ sort: 'count' })
+      setAllTags(data.tags.filter((tag) => tag.count > 0))
+    } catch (error) {
+      message.error(error.message)
+    }
+  }
+
+  const loadResults = async () => {
     if (!fuzzy && !tags.length) return
     setLoading(true)
     try {
-      const data = await api.listRecords(
-        fuzzy ? { tagQ: tags.join(' ') } : { tags },
+      const params = fuzzy ? { tagQ: tags.join(' ') } : { tags }
+      const [recordData, chainData] = await Promise.all([
+        api.listRecords(params),
+        api.listRecordChains(params),
+      ])
+      const recordRows = (recordData.records || []).map((item) => ({
+        ...item,
+        kind: 'record',
+      }))
+      const chainRows = (chainData.record_chains || []).map((item) => ({
+        ...item,
+        kind: 'record_chain',
+      }))
+      const merged = [...recordRows, ...chainRows].sort((a, b) =>
+        String(b.updated_at || '').localeCompare(String(a.updated_at || '')),
       )
-      setRecords(data.records)
+      setResults(merged)
     } catch (error) {
       message.error(error.message)
-      setRecords([])
+      setResults([])
     } finally {
       setLoading(false)
     }
@@ -68,15 +91,12 @@ export default function TagFilterPage({ query, fuzzy = false }) {
       navigate('/tags')
       return
     }
-    loadRecords()
+    loadResults()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tagKey, fuzzy])
 
   useEffect(() => {
-    api
-      .listTags({ sort: 'count' })
-      .then((data) => setAllTags(data.tags.filter((tag) => tag.count > 0)))
-      .catch((error) => message.error(error.message))
+    loadSuggestions()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
@@ -122,19 +142,23 @@ export default function TagFilterPage({ query, fuzzy = false }) {
     )
   }
 
+  const openView = (item) => {
+    setViewTarget({ kind: item.kind, id: item.id })
+  }
+
   const columns = [
     {
       title: '标题',
       dataIndex: 'title',
       key: 'title',
-      render: (_, record) => (
+      render: (_, item) => (
         <button
           type="button"
           className="table-title-button"
-          aria-label={`查看记录：${record.title}`}
-          onClick={() => setViewId(record.id)}
+          aria-label={`查看${item.kind === 'record_chain' ? '记录链' : '记录'}：${item.title}`}
+          onClick={() => openView(item)}
         >
-          <TitleText text={record.title} maxChars={48} />
+          <TitleText text={item.title} maxChars={48} />
         </button>
       ),
     },
@@ -142,14 +166,20 @@ export default function TagFilterPage({ query, fuzzy = false }) {
       title: '类型',
       dataIndex: 'type_name',
       key: 'type_name',
-      width: 150,
-      render: (name, record) => (
+      width: 200,
+      render: (name, item) => (
         <button
           type="button"
           className="type-text-link"
-          onClick={() => navigate(`/type/${record.type_id}`)}
+          onClick={() =>
+            navigate(
+              item.kind === 'record_chain'
+                ? `/record-chains/type/${item.type_id}`
+                : `/type/${item.type_id}`,
+            )
+          }
         >
-          {name}
+          {item.kind === 'record_chain' ? `记录链 · ${name}` : name}
         </button>
       ),
     },
@@ -158,9 +188,9 @@ export default function TagFilterPage({ query, fuzzy = false }) {
       dataIndex: 'tags',
       key: 'tags',
       width: 280,
-      render: (recordTags) => (
+      render: (rowTags) => (
         <div className="table-tag-list">
-          {recordTags.map((tag) => (
+          {rowTags.map((tag) => (
             <TagPill
               key={tag}
               name={tag}
@@ -188,13 +218,13 @@ export default function TagFilterPage({ query, fuzzy = false }) {
       key: 'actions',
       width: 56,
       align: 'right',
-      render: (_, record) => (
+      render: (_, item) => (
         <Tooltip title="查看">
           <Button
             type="text"
             size="small"
             icon={<EyeOutlined />}
-            onClick={() => setViewId(record.id)}
+            onClick={() => openView(item)}
           />
         </Tooltip>
       ),
@@ -213,8 +243,8 @@ export default function TagFilterPage({ query, fuzzy = false }) {
         }
         description={
           fuzzy
-            ? '在所有记录类型中搜索标签名包含关键词的记录。多个关键词用空格分隔，需要同时命中（AND）。'
-            : '同时满足所选标签的记录。点击标签可以继续叠加，或移除不想保留的条件。'
+            ? '在所有记录类型与记录链中搜索标签名包含关键词的内容。多个关键词用空格分隔，需要同时命中（AND）。'
+            : '同时满足所选标签的记录与记录链。点击标签可以继续叠加，或移除不想保留的条件。'
         }
         extra={
           <Button icon={<ArrowLeftOutlined />} onClick={() => navigate('/tags')}>
@@ -235,7 +265,7 @@ export default function TagFilterPage({ query, fuzzy = false }) {
                 : '用空格或逗号分隔多个标签'}
             </div>
           </div>
-          <span className="filter-result">{loading ? '查询中…' : `${records.length} 条结果`}</span>
+          <span className="filter-result">{loading ? '查询中…' : `${results.length} 条结果`}</span>
         </div>
         <Input.Search
           size="large"
@@ -268,15 +298,15 @@ export default function TagFilterPage({ query, fuzzy = false }) {
           ))}
           {!tags.length ? (
             <span className="muted-text">
-              {fuzzy ? '还没有输入关键词，当前显示全部记录' : '还没有选择标签'}
+              {fuzzy ? '还没有输入关键词，当前显示全部记录与记录链' : '还没有选择标签'}
             </span>
           ) : null}
         </div>
         <div className="filter-tip">
           <InfoCircleOutlined />
           {fuzzy
-            ? '关键词之间是 AND 关系：每条记录的标签需要同时包含全部关键词；单个关键词会匹配标签名中包含该词的记录。'
-            : '标签之间是 AND 关系：记录必须同时带有全部标签。只选择一个标签时，会展示该标签下的所有记录。'}
+            ? '关键词之间是 AND 关系：每条记录或记录链的标签需要同时包含全部关键词；单个关键词会匹配标签名中包含该词的记录或记录链。'
+            : '标签之间是 AND 关系：记录或记录链必须同时带有全部标签。只选择一个标签时，会展示该标签下的所有记录与记录链。'}
         </div>
       </Card>
 
@@ -309,9 +339,9 @@ export default function TagFilterPage({ query, fuzzy = false }) {
         <div className="tag-result-panel">
           <Card className="table-card" styles={{ body: { padding: 0 } }}>
             <Table
-              rowKey="id"
+              rowKey={(item) => `${item.kind}-${item.id}`}
               columns={columns}
-              dataSource={records}
+              dataSource={results}
               loading={loading}
               pagination={{
                 pageSize,
@@ -327,8 +357,8 @@ export default function TagFilterPage({ query, fuzzy = false }) {
                     icon={<TagsOutlined />}
                     title={
                       fuzzy
-                        ? '没有记录的标签同时包含这些关键词'
-                        : '没有记录同时满足这些标签'
+                        ? '没有记录或记录链的标签同时包含这些关键词'
+                        : '没有记录或记录链同时满足这些标签'
                     }
                     description={
                       fuzzy
@@ -356,15 +386,21 @@ export default function TagFilterPage({ query, fuzzy = false }) {
       </div>
 
       <RecordViewDrawer
-        open={Boolean(viewId)}
-        recordId={viewId}
-        onClose={() => setViewId(null)}
+        open={viewTarget?.kind === 'record'}
+        recordId={viewTarget?.kind === 'record' ? viewTarget.id : null}
+        onClose={() => setViewTarget(null)}
         onDeleted={() => {
-          loadRecords()
-          api
-            .listTags({ sort: 'count' })
-            .then((data) => setAllTags(data.tags.filter((tag) => tag.count > 0)))
-            .catch(() => {})
+          loadResults()
+          loadSuggestions()
+        }}
+      />
+      <RecordChainViewDrawer
+        open={viewTarget?.kind === 'record_chain'}
+        chainId={viewTarget?.kind === 'record_chain' ? viewTarget.id : null}
+        onClose={() => setViewTarget(null)}
+        onDeleted={() => {
+          loadResults()
+          loadSuggestions()
         }}
       />
     </div>
