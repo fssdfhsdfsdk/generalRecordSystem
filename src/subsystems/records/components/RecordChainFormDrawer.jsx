@@ -35,7 +35,7 @@ export default function RecordChainFormDrawer({
   const [form] = Form.useForm()
   const [types, setTypes] = useState([])
   const [recordTypes, setRecordTypes] = useState([])
-  const [detail, setDetail] = useState(null)
+  const [, setDetail] = useState(null)
   const [selectedTypeId, setSelectedTypeId] = useState(null)
   const [records, setRecords] = useState([])
   const [saving, setSaving] = useState(false)

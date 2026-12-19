@@ -1,6 +1,6 @@
 # 拾录 · 记录、计划、阅读与技术资源工作台
 
-一个本地优先的个人工作台：**通用记录**负责保存事实、问答、根因与需求；**计划管理**负责把目标拆成节点、记录实际时间与进度变化；**书籍与文档**负责收拢书、论文、文章、技术规范与办公材料；**仓库管理**负责整理代码仓库、编程语言、资源地址与关联品；**工具管理**负责归档开发工具、支持平台、开源状态与关联品；**习题与知识管理**负责沉淀题目、答案与思维链、知识节点、参考来源以及三类关系图谱；**代码阅读**负责把仓库、模块、代码片段、知识、主题（架构/设计模式等）与阅读记录连成多对多网络，并用会话、笔记、假设与验证形成阅读闭环。七个子系统拥有独立的代码目录和独立的 SQLite 数据库。
+一个本地优先的个人工作台：**通用记录**负责保存事实、问答、根因与需求，并可用记录链把多条记录串联起来；**计划管理**负责把目标拆成节点、记录实际时间与进度变化；**书籍与文档**负责收拢书、论文、文章、技术规范与办公材料；**仓库管理**负责整理代码仓库、编程语言、资源地址与关联品；**工具管理**负责归档开发工具、支持平台、开源状态与关联品；**习题与知识管理**负责沉淀题目、答案与思维链、知识节点、参考来源以及三类关系图谱；**代码阅读**负责把仓库、模块、代码片段、知识、主题（架构/设计模式等）与阅读记录连成多对多网络，并用会话、笔记、假设与验证形成阅读闭环。七个子系统拥有独立的代码目录和独立的 SQLite 数据库。
 
 当前版本：**v1.6**（新增代码阅读子系统：`code_read.db`、多对多网络关系、阅读会话 SOP、假设验证闭环、主页统计与侧边栏分区）。
 
@@ -190,6 +190,7 @@ start.bat
 - **标题预览**：列表 48 字符、详情 100 字符，超出显示 `...`，悬浮显示完整标题。
 - **复制**：详情顶部复制完整 Markdown，每个字段独立复制；空字段禁用。
 - **记录管理**：新建、查看、编辑、删除；标题与字段内容分别搜索、按精确标签或模糊标签过滤。
+- **记录链**（`/record-chains`、`/record-chain-types`）：用 `records + record_chains + record_chain_links` 三表模型把多条记录（可跨记录类型）组织成链；记录链支持自定义类型与字段、共享标签库、标题/类型/标签筛选；详情内查看、编辑内可关联已有记录或直接新建不同记录类型的记录。记录列表标题下方显示“记录链数量：n 个”，记录详情顶部展示所属记录链；旧 `records.db` 自动建表与补齐种子类型，不改动旧数据。
 - **类型管理**：重命名、增删字段、调整顺序；删除前有数据丢失警告。
 - **孤立标签清理**：只删除不再被任何记录使用的标签。
 
@@ -614,7 +615,7 @@ tools 1 ─── n tool_resources
 
 | 数据库 | 表 |
 | --- | --- |
-| `records.db` | `record_types`、`type_fields`、`records`、`record_field_values`、`tags`、`record_tags`、`app_meta` |
+| `records.db` | `record_types`、`type_fields`、`records`、`record_field_values`、`tags`、`record_tags`、`record_chain_types`、`record_chain_type_fields`、`record_chains`、`record_chain_field_values`、`record_chain_links`、`record_chain_tags`、`app_meta` |
 | `plans.db` | `plans`、`plan_nodes`、`plan_actuals`、`plan_progress_logs`、`plan_status_logs`、`plan_tags`、`plan_tag_links`、`app_meta` |
 | `docs.db` | `doc_types`、`documents`、`doc_reading_history`、`doc_tags`、`doc_tag_links`、`note_types`、`book_notes`、`note_tags`、`note_tag_links`、`app_meta` |
 | `repository.db` | `repositories`、`repository_resources`、`repository_languages`、`repository_language_links`、`repository_tags`、`repository_tag_links`、`repository_relations`、`app_meta` |
@@ -656,8 +657,14 @@ tools 1 ─── n tool_resources
 | GET / POST | `/api/types` | 类型列表 / 新建类型 |
 | GET / PUT / DELETE | `/api/types/{id}` | 类型详情 / 全量更新 / 级联删除 |
 | GET / POST | `/api/records` | 记录列表（`type_id`、`q` 标题、`content_q` 字段内容、`tags` 精确标签、`tag_q` 模糊标签） / 新建 |
-| GET / PUT / DELETE | `/api/records/{id}` | 记录详情 / 更新 / 删除 |
-| GET | `/api/tags?sort=name\|count&q=&type_id=` | 标签列表（可按记录类型过滤并重算计数） |
+| GET / PUT / DELETE | `/api/records/{id}` | 记录详情（含所属 `chains`）/ 更新 / 删除 |
+| GET / POST | `/api/record-chains` | 记录链列表（`type_id`、`q`、`tags`、`tag_q`、`record_id`）/ 新建 |
+| GET / PUT / DELETE | `/api/record-chains/{id}` | 记录链详情（含字段与记录列表）/ 更新 / 删除 |
+| POST | `/api/record-chains/{id}/records` | 关联已有记录（`record_ids`） |
+| DELETE | `/api/record-chains/{id}/records/{record_id}` | 解除记录关联 |
+| GET / POST | `/api/record-chain-types` | 记录链类型列表 / 新建（含字段定义） |
+| GET / PUT / DELETE | `/api/record-chain-types/{id}` | 记录链类型详情 / 更新 / 删除（有记录链时 409） |
+| GET | `/api/tags?sort=name\|count&q=&type_id=` | 标签列表（可按记录类型过滤并重算计数；合并记录链引用） |
 | DELETE | `/api/tags/orphans` | 清理孤立标签 |
 
 ### 计划管理
