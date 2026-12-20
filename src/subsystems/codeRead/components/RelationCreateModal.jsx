@@ -10,7 +10,7 @@ export default function RelationCreateModal({ open, graph, fixedSource, onClose,
   const [sourceType, setSourceType] = useState(fixedSource?.type || GRAPHS.find((g) => g.key === graph)?.entityType || 'repository')
   const [targetType, setTargetType] = useState('knowledge')
   const [sourceId, setSourceId] = useState(fixedSource?.id || undefined)
-  const [targetId, setTargetId] = useState(undefined)
+  const [targetIds, setTargetIds] = useState([])
   const [properties, setProperties] = useState('{}')
   const [candidates, setCandidates] = useState({})
   const [saving, setSaving] = useState(false)
@@ -20,7 +20,7 @@ export default function RelationCreateModal({ open, graph, fixedSource, onClose,
     setActiveGraph(graph || 'cross')
     setSourceType(fixedSource?.type || GRAPHS.find((g) => g.key === graph)?.entityType || 'repository')
     setSourceId(fixedSource?.id || undefined)
-    setTargetId(undefined)
+    setTargetIds([])
     setTypeId(undefined)
     setProperties('{}')
   }, [open, graph, fixedSource])
@@ -56,8 +56,16 @@ export default function RelationCreateModal({ open, graph, fixedSource, onClose,
   }
 
   const handleOk = async () => {
-    if (!typeId || !sourceId || !targetId) {
-      message.warning('请选择关系类型、起点与终点')
+    if (!typeId || !sourceId || !targetIds.length) {
+      message.warning('请选择关系类型、起点与至少一个终点')
+      return
+    }
+    if (
+      targetIds.some(
+        (id) => targetType === sourceType && Number(id) === Number(sourceId),
+      )
+    ) {
+      message.warning('终点不能与起点相同')
       return
     }
     let parsed = {}
@@ -68,20 +76,42 @@ export default function RelationCreateModal({ open, graph, fixedSource, onClose,
       return
     }
     setSaving(true)
+    let created = 0
+    const failedIds = new Set()
+    const failedMessages = []
     try {
-      await codeReadApi.createRelation(activeGraph, {
-        source_type: sourceType,
-        source_id: Number(sourceId),
-        target_type: targetType,
-        target_id: Number(targetId),
-        relation_type_id: Number(typeId),
-        properties: parsed,
-      })
-      message.success('关系已添加')
-      onCreated?.()
-      onClose?.()
-    } catch (error) {
-      message.error(error.message)
+      for (const targetId of targetIds) {
+        try {
+          await codeReadApi.createRelation(activeGraph, {
+            source_type: sourceType,
+            source_id: Number(sourceId),
+            target_type: targetType,
+            target_id: Number(targetId),
+            relation_type_id: Number(typeId),
+            properties: parsed,
+          })
+          created += 1
+        } catch (error) {
+          failedIds.add(targetId)
+          failedMessages.push(error.message)
+        }
+      }
+      if (created) {
+        message.success(
+          created === 1 ? '关系已添加' : `已添加 ${created} 条关系`,
+        )
+        onCreated?.()
+      }
+      if (failedIds.size) {
+        message.warning(
+          `有 ${failedIds.size} 条关系未添加：${failedMessages.slice(0, 3).join('；')}${
+            failedMessages.length > 3 ? ' 等' : ''
+          }`,
+        )
+        setTargetIds((prev) => prev.filter((id) => failedIds.has(id)))
+      } else {
+        onClose?.()
+      }
     } finally {
       setSaving(false)
     }
@@ -108,7 +138,11 @@ export default function RelationCreateModal({ open, graph, fixedSource, onClose,
           <span>关系图</span>
           <Select
             value={activeGraph}
-            onChange={(value) => { setActiveGraph(value); setTypeId(undefined) }}
+            onChange={(value) => {
+              setActiveGraph(value)
+              setTypeId(undefined)
+              setTargetIds([])
+            }}
             options={GRAPHS.map((item) => ({ value: item.key, label: item.label }))}
           />
         </label>
@@ -126,9 +160,14 @@ export default function RelationCreateModal({ open, graph, fixedSource, onClose,
           <label className='code-read-form-field'>
             <span>起点类型</span>
             <Select
+              showSearch
+              optionFilterProp='label'
               value={sourceType}
               disabled={!!fixedSource}
-              onChange={setSourceType}
+              onChange={(value) => {
+                setSourceType(value)
+                setSourceId(undefined)
+              }}
               options={Object.entries(ENTITY_TYPES).map(([value, label]) => ({ value, label }))}
             />
           </label>
@@ -145,16 +184,28 @@ export default function RelationCreateModal({ open, graph, fixedSource, onClose,
           </label>
           <label className='code-read-form-field'>
             <span>终点类型</span>
-            <Select value={targetType} onChange={setTargetType}
-              options={Object.entries(ENTITY_TYPES).map(([value, label]) => ({ value, label }))} />
-          </label>
-          <label className='code-read-form-field'>
-            <span>终点（可搜索）</span>
             <Select
               showSearch
               optionFilterProp='label'
-              value={targetId}
-              onChange={setTargetId}
+              value={targetType}
+              onChange={(value) => {
+                setTargetType(value)
+                setTargetIds([])
+              }}
+              options={Object.entries(ENTITY_TYPES).map(([value, label]) => ({ value, label }))}
+            />
+          </label>
+          <label className='code-read-form-field'>
+            <span>终点（可搜索，可多选）</span>
+            <Select
+              mode='multiple'
+              showSearch
+              allowClear
+              optionFilterProp='label'
+              value={targetIds}
+              onChange={setTargetIds}
+              placeholder='选择多个终点'
+              maxTagCount='responsive'
               options={entityOptions(targetType)}
             />
           </label>

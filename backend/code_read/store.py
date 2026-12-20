@@ -1115,6 +1115,23 @@ def list_entity(conn: sqlite3.Connection, collection: str, query: dict) -> dict:
         if spec["tags"]:
             item["tags"] = tags.get((spec["type"], item["id"]), [])
         items.append(item)
+    if collection == "exercises" and items:
+        ids = [item["id"] for item in items]
+        placeholders = ",".join("?" for _ in ids)
+        answer_stats = {
+            row["exercise_id"]: row
+            for row in conn.execute(
+                "SELECT exercise_id, COUNT(*) AS answer_count, "
+                "MAX(updated_at) AS latest_answer_at "
+                f"FROM cr_exercise_answers WHERE exercise_id IN ({placeholders}) "
+                "GROUP BY exercise_id",
+                ids,
+            )
+        }
+        for item in items:
+            stats = answer_stats.get(item["id"])
+            item["answer_count"] = stats["answer_count"] if stats else 0
+            item["latest_answer_at"] = stats["latest_answer_at"] if stats else None
     return {"items": items, "total": total, collection: items}
 
 

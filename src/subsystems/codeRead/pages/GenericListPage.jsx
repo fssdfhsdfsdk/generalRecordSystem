@@ -4,6 +4,7 @@ import { PlusOutlined } from '@ant-design/icons'
 import PageHeader from '../../../components/PageHeader'
 import TitleText from '../../../components/TitleText'
 import TagPill from '../../../components/TagPill'
+import { formatShortDate } from '../../../utils'
 import codeReadApi from '../api'
 import { collectionMeta, hasRelations } from '../codeReadMeta'
 import GenericFormDrawer from '../components/GenericFormDrawer'
@@ -133,10 +134,28 @@ export default function GenericListPage({ collection, initialTags = [], initialT
           )
         }
         if (column.link) {
+          const titleText = record[meta.titleField] || value || '未命名'
+          if (collection === 'exercises') {
+            const answerCount = Number(record.answer_count || 0)
+            return (
+              <div className='code-read-exercise-title-cell'>
+                <Button type='link' size='small' className='code-read-title-button'
+                  onClick={() => setViewId(record.id)}>
+                  <TitleText text={titleText} />
+                </Button>
+                <div className='code-read-exercise-answer-meta'>
+                  回答数量：{answerCount} 个
+                  {answerCount > 0 && record.latest_answer_at
+                    ? ` · 最近回答：${formatShortDate(record.latest_answer_at)}`
+                    : ''}
+                </div>
+              </div>
+            )
+          }
           return (
             <Button type='link' size='small' className='code-read-title-button'
               onClick={() => setViewId(record.id)}>
-              <TitleText text={record[meta.titleField] || value || '未命名'} />
+              <TitleText text={titleText} />
             </Button>
           )
         }
@@ -189,7 +208,7 @@ export default function GenericListPage({ collection, initialTags = [], initialT
         ),
       },
     ]
-  }, [meta, filterOptions])
+  }, [meta, filterOptions, collection])
 
   if (!meta) return <div className='not-found'><h1>页面不存在</h1></div>
 

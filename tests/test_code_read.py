@@ -124,6 +124,35 @@ class CodeReadStoreTestCase(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertEqual(body["total"], 1)
 
+    def test_exercise_list_includes_answer_count_and_latest_answer_time(self):
+        empty_exercise = store.create_entity(self.conn, "exercises", {"title": "无回答习题"})
+        answered_exercise = store.create_entity(self.conn, "exercises", {"title": "有回答习题"})
+        first = store.create_entity(self.conn, "exercise-answers", {
+            "exercise_id": answered_exercise["id"], "title": "第一次回答", "answer_md": "A",
+        })
+        second = store.create_entity(self.conn, "exercise-answers", {
+            "exercise_id": answered_exercise["id"], "title": "第二次回答", "answer_md": "B",
+        })
+        self.conn.execute(
+            "UPDATE cr_exercise_answers SET updated_at = ? WHERE id = ?",
+            ("2026-12-01 09:00:00", first["id"]),
+        )
+        self.conn.execute(
+            "UPDATE cr_exercise_answers SET updated_at = ? WHERE id = ?",
+            ("2026-12-20 10:30:00", second["id"]),
+        )
+        self.conn.commit()
+        items = {
+            item["id"]: item
+            for item in store.list_entity(self.conn, "exercises", {})["items"]
+        }
+        self.assertEqual(items[empty_exercise["id"]]["answer_count"], 0)
+        self.assertIsNone(items[empty_exercise["id"]]["latest_answer_at"])
+        self.assertEqual(items[answered_exercise["id"]]["answer_count"], 2)
+        self.assertEqual(
+            items[answered_exercise["id"]]["latest_answer_at"], "2026-12-20 10:30:00"
+        )
+
     def test_markdown_content_limit_is_100000(self):
         note = store.create_entity(self.conn, "notes", {
             "title": "长笔记", "content_md": "x" * 20001,
