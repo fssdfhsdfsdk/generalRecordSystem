@@ -61,31 +61,80 @@ function protectCode(value) {
   return { text, blocks }
 }
 
+export function countPrecedingBackslashes(text, index) {
+  let count = 0
+  let cursor = index - 1
+  while (cursor >= 0 && text[cursor] === '\\') {
+    count += 1
+    cursor -= 1
+  }
+  return count
+}
+
 /**
- * remark-math only understands `$…$` and `$$…$$`. Pandoc/LaTeX users often
- * write `\(…\)` and `\[…\]`, so normalize those delimiters before parsing.
- * Escaped sequences such as `\\(` or `\\[2pt]` are left untouched.
+ * Turndown escapes Markdown punctuation inside pasted LaTeX bodies
+ * (`\\frac`, `x\_{0}`, `\[`...). Restore one escaping layer before KaTeX.
+ */
+export function restoreEscapedMath(value) {
+  return String(value ?? '')
+    .replace(/\\\\/g, '\\')
+    .replace(/(?<!\\)\\_/g, '_')
+    .replace(/(?<!\\)\\\*/g, '*')
+    .replace(/(?<!\\)\\\[/g, '[')
+    .replace(/(?<!\\)\\\]/g, ']')
+    .replace(/(?<!\\)\\`/g, '`')
+}
+
+/**
+ * remark-math only understands `$…$` and `$$…$$`. Normalize `\(...\)` /
+ * `\[...\]` and their double-backslash variants `\\(...\\)` / `\\[...\\]`.
+ * Delimiters with three or more backslashes (including `\\\\(` / `\\\\[`)
+ * are left untouched as escaped literal text.
  */
 export function normalizeMathDelimiters(value) {
   const { text, blocks } = protectCode(value)
+  const openRe = /(?<!\\)(\\{1,2})(?![\\])([\(\[])/g
+  const inlineCloseRe = /(?<!\\)(\\{1,2})(?![\\])\)/g
+  const blockCloseRe = /(?<!\\)(\\{1,2})(?![\\])\]/g
+  let output = ''
+  let last = 0
+  let openMatch = openRe.exec(text)
 
-  const withBlockMath = text.replace(
-    /\\\[([\s\S]*?)\\\]/g,
-    (match, body, offset, whole) => {
-      if (whole[offset - 1] === '\\') return match
-      return `\n\n$$\n${body.trim()}\n$$\n\n`
-    },
-  )
+  while (openMatch) {
+    const openSlashes = openMatch[1]
+    const opener = openMatch[2]
+    const closeRe = opener === '(' ? inlineCloseRe : blockCloseRe
+    closeRe.lastIndex = openMatch.index + openMatch[0].length
+    let closeMatch = null
+    let candidate = closeRe.exec(text)
+    while (candidate) {
+      if (candidate[1].length === openSlashes.length) {
+        closeMatch = candidate
+        break
+      }
+      candidate = closeRe.exec(text)
+    }
+    if (!closeMatch) {
+      openMatch = openRe.exec(text)
+      continue
+    }
+    const bodyStart = openMatch.index + openMatch[0].length
+    const rawBody = text.slice(bodyStart, closeMatch.index)
+    const shouldRestore = openSlashes.length === 2
+    const body = shouldRestore ? restoreEscapedMath(rawBody) : rawBody
+    if (openMatch.index > last) output += text.slice(last, openMatch.index)
+    if (opener === '[') {
+      output += `\n\n$$\n${body.trim()}\n$$\n\n`
+    } else {
+      output += `$${body.replace(/\s*\n\s*/g, ' ').trim()}$`
+    }
+    last = closeMatch.index + closeMatch[0].length
+    openRe.lastIndex = last
+    openMatch = openRe.exec(text)
+  }
 
-  const withInlineMath = withBlockMath.replace(
-    /\\\(([\s\S]*?)\\\)/g,
-    (match, body, offset, whole) => {
-      if (whole[offset - 1] === '\\') return match
-      return `$${body.replace(/\s*\n\s*/g, ' ').trim()}$`
-    },
-  )
-
-  return withInlineMath.replace(
+  if (last < text.length) output += text.slice(last)
+  return output.replace(
     /\uE000(\d+)\uE001/g,
     (match, index) => blocks[Number(index)],
   )

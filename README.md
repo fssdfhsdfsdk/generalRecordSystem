@@ -1006,5 +1006,6 @@ git config --global https.proxy http://127.0.0.1:7890
 
 - [需求与资格基线（requirement.md）](requirement.md)
 - [开发缺陷记录（bug-tracks.md）](bug-tracks.md)
+- [开发特性：Markdown 富文本粘贴与数学公式](doc/dev-feat-markdown-paste-math.md)
 - [开发特性：data 目录自动快照到 GitHub Releases](doc/dev-feat-data-release-snapshot.md)
 - [开发特性：书籍笔记（Book Notes）](doc/dev-feat-book-notes.md)
