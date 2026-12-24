@@ -217,10 +217,50 @@ const components = {
   },
 }
 
+function findAnnotationSource(node) {
+  if (!node || typeof node !== 'object') return ''
+  if (node.type === 'element' && node.tagName === 'annotation') {
+    const child = node.children?.find((item) => item.type === 'text')
+    return child?.value || ''
+  }
+  for (const child of node.children || []) {
+    const found = findAnnotationSource(child)
+    if (found) return found
+  }
+  return ''
+}
+
+/**
+ * Browser clipboard serialization drops MathML <annotation>, so keep the
+ * original TeX source on the KaTeX wrapper as data-tex for paste conversion.
+ */
+function rehypeKatexSource() {
+  return (tree) => {
+    const walk = (node) => {
+      if (!node || typeof node !== 'object') return
+      if (node.type === 'element' && node.tagName === 'span') {
+        const classes = Array.isArray(node.properties?.className)
+          ? node.properties.className
+          : String(node.properties?.className || '').split(/\s+/)
+        if (classes.includes('katex') || classes.includes('katex-display')) {
+          const source = findAnnotationSource(node)
+          if (source) {
+            node.properties = node.properties || {}
+            node.properties.dataTex = source
+          }
+        }
+      }
+      for (const child of node.children || []) walk(child)
+    }
+    walk(tree)
+  }
+}
+
 const remarkPlugins = [remarkGfm, remarkMath]
 const rehypePlugins = [
   [rehypeHighlight, { detect: true }],
   [rehypeKatex, { throwOnError: false, strict: false }],
+  rehypeKatexSource,
 ]
 
 export default function Markdown({ value, empty = '暂无内容' }) {

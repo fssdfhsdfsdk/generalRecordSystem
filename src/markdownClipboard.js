@@ -50,6 +50,10 @@ export function findLatexSegmentEnd(text, start) {
 
 function escapePreservingLatex(text, escapeFn) {
   const value = String(text ?? '')
+  const escapePlain = (chunk) =>
+    escapeFn(chunk)
+      .replace(/(?<!\\)\\\[/g, '[')
+      .replace(/(?<!\\)\\\]/g, ']')
   let result = ''
   let plainStart = 0
   let cursor = 0
@@ -61,7 +65,7 @@ function escapePreservingLatex(text, escapeFn) {
     const end = findLatexSegmentEnd(value, cursor)
     if (end > cursor) {
       if (cursor > plainStart) {
-        result += escapeFn(value.slice(plainStart, cursor))
+        result += escapePlain(value.slice(plainStart, cursor))
       }
       result += value.slice(cursor, end)
       cursor = end
@@ -73,12 +77,16 @@ function escapePreservingLatex(text, escapeFn) {
     cursor = next
   }
   if (plainStart < value.length) {
-    result += escapeFn(value.slice(plainStart))
+    result += escapePlain(value.slice(plainStart))
   }
   return result
 }
 
 function katexAnnotation(node) {
+  const dataTex = node.getAttribute?.('data-tex')
+  if (dataTex) return dataTex.trim()
+  const nested = node.querySelector?.('[data-tex]')
+  if (nested) return nested.getAttribute('data-tex')?.trim() || ''
   const annotations = node.getElementsByTagName
     ? node.getElementsByTagName('annotation')
     : []
@@ -163,7 +171,11 @@ function createService() {
 export function htmlToMarkdown(html) {
   if (!html || !String(html).trim()) return ''
   const service = createService()
-  return service.turndown(String(html)).replace(/\r\n?/g, '\n').trim()
+  return service
+    .turndown(String(html))
+    .replace(/\r\n?/g, '\n')
+    .replace(/\u00a0/g, ' ')
+    .trim()
 }
 
 /**

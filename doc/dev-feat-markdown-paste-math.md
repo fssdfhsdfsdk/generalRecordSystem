@@ -157,7 +157,7 @@ service.addRule('ignoreMarkdownUi', {
 渲染后的 KaTeX 结构通常为：
 
 ```html
-<span class="katex">
+<span class="katex" data-tex="E=mc^2">
   <span class="katex-mathml">
     <math><semantics>
       <annotation encoding="application/x-tex">E=mc^2</annotation>
@@ -167,10 +167,12 @@ service.addRule('ignoreMarkdownUi', {
 </span>
 ```
 
+**关键点**：真实浏览器复制渲染结果时，剪贴板 HTML 会丢弃 MathML 的 `<annotation>` 标签，因此仅从 `<annotation>` 读取源码不可靠。`Markdown.jsx` 在 `rehype-katex` 之后追加 `rehypeKatexSource` 插件，把原始 TeX 写入 KaTeX 外层节点的 `data-tex` 属性（`data-*` 属性会被剪贴板保留）。
+
 规则：
 
 - 匹配 `span.katex` / `span.katex-display`；
-- 优先读取 `annotation[encoding="application/x-tex"]` 的 `textContent`；
+- 优先读取 `data-tex` 属性，其次读取子节点 `[data-tex]`，最后回退到 `annotation[encoding="application/x-tex"]`；
 - 行内公式输出 `` $${tex}$ ``，块级公式输出：
 
 ```markdown
@@ -179,8 +181,8 @@ $$
 $$
 ```
 
-- 若节点位于 `.katex-display` 内或自身带 `katex-display` 类，按块级输出；
-- 无 `annotation` 时降级使用原有 `content`。
+- 若自身带 `katex-display` 类或位于 `.katex-display` 内，按块级输出；
+- 无源码信息时降级使用原有 `content`。
 
 #### 3.4.3 代码围栏语言与反引号安全长度
 
@@ -228,7 +230,9 @@ Turndown 默认会对文本节点中的 Markdown 标点做转义，例如：
    - 起始：一段连续 `\` + `(` 或 `[`；
    - 结束：对应的 `)` 或 `]`，且其前面至少 1 个 `\`；
    - 支持单反斜杠、双反斜杠及 3 个以上反斜杠的转义序列；
-3. 找到完整片段则**原样保留**，其余普通文本仍交给 Turndown 默认 `escape` 处理。
+3. 找到完整片段则**原样保留**，其余普通文本仍交给 Turndown 默认 `escape` 处理；
+4. 普通文本中 Turndown 为字面方括号添加的 `\[` / `\]` 会还原为 `[` / `]`，避免它们在渲染阶段被误判为块级公式定界符；
+5. 剪贴板中由浏览器序列化产生的 `&nbsp;`（`\u00a0`）统一还原为普通空格，避免粘贴后正文出现多余的不换行空格。
 
 支持示例：
 
@@ -430,6 +434,20 @@ export function restoreEscapedMath(value) {
 - `code_read_system/test.md` 预览：**31 个 `.katex` 节点、0 个 `.katex-error`、1 个表格**；
 - 页面 console error 为 0；
 - `npm run build` 生产构建成功。
+
+**真实数据库与真实剪贴板闭环验证（2026-12-24 补测）**
+
+1. 将 `test.md` 正文直接写入 `docs.db` 的 `documents.reading_notes`（通过 `POST /api/docs`），接口回读与文件完全一致，页面渲染 **31 个 `.katex`、0 个错误、1 个表格**；
+2. 写入 `records.db` 的 `records` 字段并通过记录详情抽屉查看，同样 **31 / 0 / 1**；
+3. 在真实 Chrome 中选中数据库文档渲染区域并 `Ctrl+C`：
+   - 剪贴板 HTML 中 `<annotation>` 已被浏览器剥离（`annotation = 0`）；
+   - 但 `data-tex` 属性保留 33 处（含外层 `katex-display` 与内层 `katex`），公式源码可完整恢复；
+4. 将该剪贴板 HTML 粘贴回编辑器：
+   - 生成 Markdown 5114 字符、66 个 `$`、0 个不换行空格；
+   - 预览 **31 个 `.katex`、0 个错误、1 个表格**；
+5. 将粘贴生成的 Markdown 再写入 `docs.db` 新文档并打开：
+   - 仍为 **31 个 `.katex`、0 个错误、1 个表格**；
+   - 页面 console error 为 0。
 
 Vite SSR 渲染验证同样确认：
 
