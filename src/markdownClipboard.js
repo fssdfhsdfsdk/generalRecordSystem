@@ -183,8 +183,42 @@ export function htmlToMarkdown(html) {
  * Plain-text HTML (paragraphs/divs with no Markdown-relevant markup) returns
  * null so the browser's default plain-text paste is left untouched.
  */
+const MARKDOWN_SIGNAL_PATTERNS = [
+  /^---[ \t]*\n[\s\S]*?\n---[ \t]*(?:\n|$)/,
+  /^[ \t]{0,3}#{1,6}[ \t]+\S/m,
+  /^[ \t]{0,3}(?:```|~~~)/m,
+  /^[ \t]{0,3}>[ \t]?/m,
+  /^[ \t]{0,3}(?:[-*+]|\d+[.)])[ \t]+\S/m,
+  /^[ \t]*\|?[ \t]*:?-{3,}:?[ \t]*\|/m,
+  /!?\[\[[^\]\n]+\]\]/,
+  /!?\[[^\]\n]*\]\([^)\s]+(?:\s+["'][^"']*["'])?\)/,
+  /`[^`\n]+`/,
+  /(?:^|[^\\])\$\$?[^$\n]+\$\$?/,
+  /\\[\(\[]/,
+  /^[ \t]*\[\^[^\]]+\]:/m,
+]
+
+/**
+ * Obsidian and similar Markdown editors place the original Markdown source in
+ * text/plain alongside rendered text/html. Keep that source untouched instead
+ * of converting the HTML rendering.
+ */
+export function looksLikeMarkdown(text) {
+  const value = String(text || '').replace(/\r\n?/g, '\n')
+  if (!value.trim()) return false
+  return MARKDOWN_SIGNAL_PATTERNS.some((pattern) => pattern.test(value))
+}
+
+/**
+ * Convert clipboard HTML to Markdown only when it carries rich formatting and
+ * the plain-text flavor is not already Markdown source. Plain-text HTML or
+ * Markdown-source clipboards return null so the browser default paste is left
+ * untouched.
+ */
 export function richClipboardToMarkdown(html, plainText = '') {
   if (!html || !String(html).trim()) return null
+  const plain = String(plainText || '').replace(/\r\n?/g, '\n').trim()
+  if (plain && looksLikeMarkdown(plain)) return null
   if (!hasRichFormatting(String(html))) return null
   let markdown = ''
   try {
@@ -194,7 +228,6 @@ export function richClipboardToMarkdown(html, plainText = '') {
   }
   const normalized = markdown.replace(/\r\n?/g, '\n').trim()
   if (!normalized) return null
-  const plain = String(plainText || '').replace(/\r\n?/g, '\n').trim()
   if (plain && normalized === plain) return null
   return normalized
 }

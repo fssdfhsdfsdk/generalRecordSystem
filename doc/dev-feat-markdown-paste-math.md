@@ -113,6 +113,22 @@ Markdown 渲染
 - Node / 无 `DOMParser` 环境：使用等效正则兜底；
 - 即使命中富文本标签，也会再将转换结果与 `text/plain` 对比；两者相同（除首尾空白）则返回 `null`，继续走默认粘贴。
 
+**Markdown 源码优先（Obsidian 兼容）**
+
+Obsidian 等 Markdown 编辑器复制选区时会同时写入：
+- `text/plain`：原始 Markdown 源码；
+- `text/html`：渲染后的 HTML。
+
+如果直接转换 `text/html`，源码中的 Obsidian 语法（如 `[[双链]]`、`==高亮==`、callout 等）会被改写。因此 `richClipboardToMarkdown` 会先调用 `looksLikeMarkdown(plainText)`，检测 `text/plain` 是否已经是 Markdown 源码；命中则返回 `null`，交给浏览器默认的纯文本粘贴：
+
+- 标题行（`# ...`）、围栏代码（```` ``` ```` / `~~~`）、引用行（`> ...`）；
+- 无序 / 有序列表、任务列表、表格分隔行；
+- Markdown 链接 / 图片、`[[双链]]` / `![[嵌入]]`；
+- 行内代码、`$...$` / `$$...$$`、`\(...\)` / `\[...\]`；
+- 脚注定义、YAML frontmatter（`--- ... ---`）。
+
+该检测只使用结构性 Markdown 信号，不把单独的 `**` 当成源码证据，避免渲染结果中字面保留的 `**` 误触发。
+
 示例：
 
 - `<p>普通文本</p>` + `text/plain = 普通文本` → `null`（不拦截）
@@ -447,7 +463,11 @@ export function restoreEscapedMath(value) {
    - 预览 **31 个 `.katex`、0 个错误、1 个表格**；
 5. 将粘贴生成的 Markdown 再写入 `docs.db` 新文档并打开：
    - 仍为 **31 个 `.katex`、0 个错误、1 个表格**；
-   - 页面 console error 为 0。
+   - 页面 console error 为 0；
+6. 模拟 Obsidian 剪贴板（`text/plain` 为 Markdown 源码、`text/html` 为渲染 HTML）并执行真实 `Ctrl+V`：
+   - `looksLikeMarkdown(plainText)` 命中；
+   - 文本框内容与原始 Markdown 源码逐字符一致（标题、粗体、`[[双链]]`、任务列表、`==高亮==`、代码块、公式均未被改写）；
+   - 系统渲染页复制（`text/plain` 不含结构性 Markdown 信号）仍会进入 HTML → Markdown 转换，`test.md` 预览保持 **31 个 KaTeX、0 个错误、1 个表格**。
 
 Vite SSR 渲染验证同样确认：
 
